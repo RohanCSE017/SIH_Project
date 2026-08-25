@@ -1,0 +1,10 @@
+node_modules/
+backend/venv/
+venv/
+__pycache__/
+*.pyc
+.env
+dist/
+build/
+.DS_Store
+.gemini/
