@@ -166,3 +166,74 @@ h1, h2, h3, h4, h5, h6 {
 .input::placeholder {
   color: var(--text-muted);
 }
+
+/* ============================================================
+   ADVANCED UI INNOVATIONS (SANKALP V2)
+   ============================================================ */
+
+/* 1. Radar & Map Map pulsing dots */
+@keyframes radarSweep {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.animate-radar-sweep {
+  animation: radarSweep 4s linear infinite;
+  background: conic-gradient(from 0deg, transparent 70%, rgba(16, 185, 129, 0.1) 80%, rgba(16, 185, 129, 0.8) 100%);
+  border-radius: 50%;
+}
+
+@keyframes pulseDot {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.animate-pulse-dot {
+  animation: pulseDot 2s infinite;
+}
+.animate-pulse-dot-amber {
+  animation: pulseDot 2s infinite;
+  animation-name: pulseDotAmber;
+}
+@keyframes pulseDotAmber {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+/* 2. EKG Biometric Line Animation */
+@keyframes ekgMove {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.ekg-container {
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.ekg-line {
+  display: flex;
+  width: 200%;
+  animation: ekgMove 3s linear infinite;
+}
+
+/* 3. Glowing Glass Panels */
+.glass-glow-red {
+  box-shadow: 0 0 25px -5px rgba(225, 29, 72, 0.3), inset 0 0 10px 0 rgba(225, 29, 72, 0.1);
+  border: 1px solid rgba(225, 29, 72, 0.3);
+}
+
+.glass-glow-emerald {
+  box-shadow: 0 0 25px -5px rgba(16, 185, 129, 0.2), inset 0 0 10px 0 rgba(16, 185, 129, 0.1);
+}
+
+/* Map Grid Overlay */
+.map-grid {
+  background-image: 
+    linear-gradient(rgba(51, 65, 85, 0.3) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(51, 65, 85, 0.3) 1px, transparent 1px);
+  background-size: 20px 20px;
+}

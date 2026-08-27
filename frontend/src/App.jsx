@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Shield, AlertTriangle, Activity, UserCheck, Heart, Moon, 
   Brain, Bell, Filter, RefreshCw, Send, Lock, ChevronRight,
@@ -66,7 +66,18 @@ const generateMockPersonnel = () => {
   });
 };
 
-const INITIAL_DATA = generateMockPersonnel();
+let INITIAL_DATA = [];
+try {
+  const saved = localStorage.getItem('sankalp_personnel');
+  if (saved) {
+    INITIAL_DATA = JSON.parse(saved);
+  } else {
+    INITIAL_DATA = generateMockPersonnel();
+    localStorage.setItem('sankalp_personnel', JSON.stringify(INITIAL_DATA));
+  }
+} catch (e) {
+  INITIAL_DATA = generateMockPersonnel();
+}
 
 // Chart Analytics Data
 const TREND_DATA = [
@@ -92,6 +103,25 @@ export default function App() {
     { sender: 'ai', text: 'Jai Hind, Officer. I am your Welfare Assistant. How are you feeling after your shift today?' }
   ]);
   const [inputMessage, setInputMessage] = useState('');
+  
+  // Hackathon Polish States
+  const [toast, setToast] = useState(null); // { message, type }
+  const [isAITyping, setIsAITyping] = useState(false);
+  const [isActionLoading, setIsActionLoading] = useState(false);
+
+  // Command Admin States
+  const [commandTab, setCommandTab] = useState('roster');
+  const [accessRequests, setAccessRequests] = useState([]);
+
+  // Persist Personnel changes
+  useEffect(() => {
+    localStorage.setItem('sankalp_personnel', JSON.stringify(personnelList));
+  }, [personnelList]);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   // Filtering Logic
   const filteredPersonnel = useMemo(() => {
@@ -115,18 +145,24 @@ export default function App() {
 
   // Handle Quick Actions
   const handleAction = (id, actionType) => {
-    setPersonnelList(prev => prev.map(p => {
-      if (p.id === id) {
-        if (actionType === 'leave') {
-          return { ...p, riskLevel: 'Low', stressScore: 25, recommendedAction: 'Granted 48h Mandatory Leave' };
+    setIsActionLoading(true);
+    
+    setTimeout(() => {
+      setPersonnelList(prev => prev.map(p => {
+        if (p.id === id) {
+          if (actionType === 'leave') {
+            return { ...p, riskLevel: 'Low', stressScore: 25, recommendedAction: 'Granted 48h Mandatory Leave' };
+          }
+          if (actionType === 'reassign') {
+            return { ...p, shift: 'Light Admin Duty', stressScore: Math.max(15, p.stressScore - 20) };
+          }
         }
-        if (actionType === 'reassign') {
-          return { ...p, shift: 'Light Admin Duty', stressScore: Math.max(15, p.stressScore - 20) };
-        }
-      }
-      return p;
-    }));
-    setActiveOfficerModal(null);
+        return p;
+      }));
+      setActiveOfficerModal(null);
+      setIsActionLoading(false);
+      showToast(actionType === 'leave' ? '48h Leave Granted Successfully' : 'Reassigned to Light Duty', 'success');
+    }, 800);
   };
 
   const handleSendMessage = (e) => {
@@ -136,8 +172,10 @@ export default function App() {
     const newMsgs = [...chatMessages, { sender: 'user', text: inputMessage }];
     setChatMessages(newMsgs);
     setInputMessage('');
+    setIsAITyping(true);
 
     setTimeout(() => {
+      setIsAITyping(false);
       setChatMessages(prev => [
         ...prev,
         { 
@@ -145,16 +183,135 @@ export default function App() {
           text: 'Thank you for sharing. Based on your inputs, your fatigue markers are slightly elevated. I recommend a 10-minute deep breathing exercise before sleep. Would you like to log a confidential request to the Medical Officer?' 
         }
       ]);
-    }, 1000);
+    }, 1500);
   };
 
-  const handleLogin = (role, id = null) => {
-    setCurrentUser({ role, id });
-    setActivePortal(role);
+  const [loginError, setLoginError] = useState('');
+  const [userId, setUserId] = useState('');
+  const [personalCode, setPersonalCode] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [showRequestAccess, setShowRequestAccess] = useState(false);
+  const [requestDetails, setRequestDetails] = useState({ name: '', rank: '', unit: '' });
+  const [requestSuccess, setRequestSuccess] = useState(false);
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    if (!userId.trim() || !personalCode.trim()) return;
+
+    setLoginError('');
+    setIsLoading(true);
+
+    try {
+      const res = await fetch('http://127.0.0.1:8000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId, personal_code: personalCode })
+      });
+
+      const data = await res.json();
+      
+      if (res.ok) {
+        // Map backend roles to frontend portals
+        let portal = 'soldier'; // Default for personnel
+        if (data.user.role === 'developer') portal = 'command';
+        if (data.user.role === 'managing_agent') portal = 'medical';
+        
+        setCurrentUser({ role: data.user.role, id: data.user.id, name: data.user.name });
+        setActivePortal(portal);
+      } else {
+        setLoginError(data.detail || 'Login failed');
+      }
+    } catch (err) {
+      console.warn("Backend unreachable, falling back to offline mode.");
+      let mockUser = null;
+      if (userId === "rohankum" && personalCode === "70017") {
+        mockUser = { id: "rohankum", name: "Admin 1", role: "developer" };
+      } else if (userId === "iteshkum" && personalCode === "70025") {
+        mockUser = { id: "iteshkum", name: "Admin 2", role: "managing_agent" };
+      } else if (userId === "shubhadas" && personalCode === "70009") {
+        mockUser = { id: "shubhadas", name: "Shubha Das", role: "personnel" };
+      }
+      
+      if (mockUser) {
+        let portal = 'soldier';
+        if (mockUser.role === 'developer') portal = 'command';
+        if (mockUser.role === 'managing_agent') portal = 'medical';
+        setCurrentUser({ role: mockUser.role, id: mockUser.id, name: mockUser.name });
+        setActivePortal(portal);
+        showToast("Logged in via Offline Mode", "success");
+      } else {
+        setLoginError('Could not connect to server & invalid offline credentials.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  const handleRequestAccessSubmit = async () => {
+    if (requestDetails.name && requestDetails.rank && requestDetails.unit) {
+      setIsActionLoading(true);
+      try {
+        const res = await fetch('http://127.0.0.1:8000/api/auth/request-access', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestDetails)
+        });
+        if (res.ok) {
+          setRequestSuccess(true);
+        } else {
+          showToast("Failed to submit request", "error");
+        }
+      } catch (err) {
+        showToast("Network error submitting request", "error");
+      } finally {
+        setIsActionLoading(false);
+      }
+    }
+  };
+
+  const fetchAccessRequests = async () => {
+    try {
+      const res = await fetch('http://127.0.0.1:8000/api/auth/requests');
+      if (res.ok) {
+        const data = await res.json();
+        setAccessRequests(data.requests || []);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch access requests");
+    }
+  };
+
+  useEffect(() => {
+    if (activePortal === 'command' && (currentUser?.role === 'developer' || currentUser?.role === 'managing_agent')) {
+      fetchAccessRequests();
+    }
+  }, [activePortal, currentUser]);
+
+  const handleApproveRequest = async (id) => {
+    setIsActionLoading(true);
+    try {
+      const res = await fetch('http://127.0.0.1:8000/api/auth/approve-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ request_id: id })
+      });
+      if (res.ok) {
+        showToast("Request approved and credentials generated!", "success");
+        fetchAccessRequests(); // Refresh list
+      } else {
+        showToast("Failed to approve request", "error");
+      }
+    } catch (err) {
+      showToast("Network error approving request", "error");
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
+    setUserId('');
+    setPersonalCode('');
+    setLoginError('');
   };
 
   // --- LOGIN SCREEN ---
@@ -169,47 +326,195 @@ export default function App() {
               </div>
             </div>
             <h2 className="text-xl font-bold text-slate-100">SANKALP Secure Access</h2>
-            <p className="text-xs text-slate-400 mt-1">Select your authorized role to continue</p>
+            <p className="text-xs text-slate-400 mt-1">Enter your credentials to continue</p>
           </div>
 
-          <div className="space-y-3">
-            <button onClick={() => handleLogin('command')} className="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl flex items-center gap-3 transition">
-              <LayoutDashboard className="h-5 w-5 text-orange-400" />
-              <div className="text-left">
-                <p className="text-sm font-semibold">Command Admin</p>
-                <p className="text-[10px] text-slate-400">Full visibility of all personnel data & analytics</p>
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            {loginError && (
+              <div className="p-3 rounded-lg bg-rose-950/50 border border-rose-900/50 flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 text-rose-500 mt-0.5 shrink-0" />
+                <p className="text-xs text-rose-400">{loginError}</p>
               </div>
-            </button>
+            )}
             
-            <button onClick={() => handleLogin('medical')} className="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl flex items-center gap-3 transition">
-              <Stethoscope className="h-5 w-5 text-emerald-400" />
-              <div className="text-left">
-                <p className="text-sm font-semibold">Welfare / Medical Admin</p>
-                <p className="text-[10px] text-slate-400">Access to clinical matrices and risk profiles</p>
-              </div>
-            </button>
-
-            <div className="border-t border-slate-800 pt-3 mt-4">
-              <p className="text-xs text-slate-400 mb-2">Login as specific Field Personnel (Self-View Only):</p>
-              <select 
-                onChange={(e) => { if(e.target.value) handleLogin('soldier', e.target.value) }}
-                className="w-full bg-slate-950 border border-slate-700 text-sm text-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:border-slate-500"
-                defaultValue=""
-              >
-                <option value="" disabled>Select Personnel to login as...</option>
-                {personnelList.slice(0, 10).map(p => (
-                  <option key={p.id} value={p.id}>{p.id} - {p.name}</option>
-                ))}
-              </select>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1">User ID / Badge Number</label>
+              <input 
+                type="text" 
+                value={userId}
+                onChange={e => setUserId(e.target.value)}
+                placeholder="e.g. DEV001, AGT001, SH-2026-1000"
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-slate-500"
+              />
             </div>
-          </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1">Personal Verification Code</label>
+              <input 
+                type="password" 
+                value={personalCode}
+                onChange={e => setPersonalCode(e.target.value)}
+                placeholder="Enter PIN"
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-slate-500"
+              />
+            </div>
+
+            <button 
+              type="submit" 
+              disabled={isLoading}
+              className={`w-full ${isLoading ? 'bg-orange-800' : 'bg-orange-600 hover:bg-orange-500'} text-white font-medium py-2.5 rounded-lg transition mt-2`}
+            >
+              {isLoading ? 'Verifying...' : 'Access Portal'}
+            </button>
+          </form>
+
+          {!showRequestAccess && (
+            <div className="text-center pt-2">
+              <button 
+                onClick={() => setShowRequestAccess(true)}
+                className="text-xs text-orange-400 hover:text-orange-300 transition"
+              >
+                New user? Request Access
+              </button>
+            </div>
+          )}
+
+          {showRequestAccess && !requestSuccess && (
+            <div className="border-t border-slate-800 pt-4 mt-2 space-y-3">
+              <h3 className="text-sm font-semibold text-slate-200">Request Access</h3>
+              <input 
+                type="text" 
+                placeholder="Full Name"
+                value={requestDetails.name}
+                onChange={e => setRequestDetails({...requestDetails, name: e.target.value})}
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-slate-500"
+              />
+              <input 
+                type="text" 
+                placeholder="Rank"
+                value={requestDetails.rank}
+                onChange={e => setRequestDetails({...requestDetails, rank: e.target.value})}
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-slate-500"
+              />
+              <input 
+                type="text" 
+                placeholder="Unit"
+                value={requestDetails.unit}
+                onChange={e => setRequestDetails({...requestDetails, unit: e.target.value})}
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-slate-500"
+              />
+              <div className="flex gap-2">
+                <button 
+                  onClick={handleRequestAccessSubmit}
+                  disabled={isActionLoading}
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium py-2 rounded-lg transition disabled:opacity-50"
+                >
+                  Submit Details
+                </button>
+                <button 
+                  onClick={() => setShowRequestAccess(false)}
+                  className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium py-2 rounded-lg transition"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {requestSuccess && (
+            <div className="border-t border-slate-800 pt-4 mt-2">
+              <div className="p-3 bg-emerald-950/50 border border-emerald-900/50 rounded-lg text-center">
+                <CheckCircle2 className="h-5 w-5 text-emerald-500 mx-auto mb-1" />
+                <p className="text-xs text-emerald-400 font-medium mb-2">Request Submitted!</p>
+                <p className="text-[10px] text-slate-400">Admin will review your details and provide you with a verification code for access.</p>
+                <button 
+                  onClick={() => {
+                    setShowRequestAccess(false);
+                    setRequestSuccess(false);
+                    setRequestDetails({ name: '', rank: '', unit: '' });
+                  }}
+                  className="mt-3 text-xs text-slate-400 hover:text-slate-200 transition"
+                >
+                  Back to Login
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
   }
 
   // Find the specific soldier if logged in as soldier
-  const activeSoldier = currentUser.role === 'soldier' ? personnelList.find(p => p.id === currentUser.id) : null;
+  const activeSoldier = currentUser.role === 'personnel' 
+    ? (personnelList.find(p => p.id === currentUser.id) || {
+        id: 'shubhadas',
+        name: 'Shubha Das',
+        rank: 'Sub-Inspector',
+        unit: '104 Bn CRPF',
+        shift: 'Night Duty',
+        age: 28,
+        sleepHours: 5.5,
+        hrvMs: 38,
+        rhr: 78,
+        phq9Score: 12,
+        stressScore: 65,
+        riskLevel: 'High',
+        consecutiveShifts: 8,
+        burnoutProb: 70,
+        recommendedAction: 'Shift Adjustment & Rest Protocol'
+      }) 
+    : null;
+
+  const handleDownloadReport = () => {
+    if (!activeSoldier) return;
+    const reportContent = `HEALTH REPORT - SANKALP SYSTEM
+--------------------------------
+Name: ${activeSoldier.name}
+ID: ${activeSoldier.id}
+Rank: ${activeSoldier.rank}
+Unit: ${activeSoldier.unit}
+Shift: ${activeSoldier.shift}
+
+Current Status:
+Risk Level: ${activeSoldier.riskLevel}
+Stress Score: ${activeSoldier.stressScore}/100
+Sleep (24h): ${activeSoldier.sleepHours} Hours
+Resting HR: ${activeSoldier.rhr} BPM
+HRV: ${activeSoldier.hrvMs} ms
+Consecutive Shifts: ${activeSoldier.consecutiveShifts}
+
+AI Recommendation: ${activeSoldier.recommendedAction}
+Report Generated: ${new Date().toLocaleString()}`;
+
+    const blob = new Blob([reportContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Health_Report_${activeSoldier.id || 'soldier'}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    showToast("Health Report generated and downloaded.", "success");
+  };
+
+  const handleSyncWearable = () => {
+    if (!activeSoldier) return;
+    setPersonnelList(prev => prev.map(p => {
+      if (p.id === activeSoldier.id) {
+        return {
+          ...p,
+          rhr: Math.max(40, p.rhr + (Math.floor(Math.random() * 5) - 2)),
+          hrvMs: Math.max(10, p.hrvMs + (Math.floor(Math.random() * 5) - 2))
+        };
+      }
+      return p;
+    }));
+    
+    showToast("Wearable device synced successfully.", "success");
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col">
@@ -239,7 +544,7 @@ export default function App() {
 
         {/* Navigation / Role Switcher - RESTRICTED BY RBAC */}
         <div className="flex items-center gap-1 bg-slate-950 p-1 border border-slate-800 rounded-lg">
-          {(currentUser.role === 'command' || currentUser.role === 'medical') && (
+          {(currentUser.role === 'developer' || currentUser.role === 'managing_agent') && (
             <>
               <button 
                 onClick={() => setActivePortal('command')}
@@ -256,7 +561,7 @@ export default function App() {
             </>
           )}
 
-          {currentUser.role === 'soldier' && (
+          {currentUser.role === 'personnel' && (
             <button 
               className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition bg-blue-600 text-white shadow`}
             >
@@ -281,11 +586,11 @@ export default function App() {
         {/* ========================================================= */}
         {/* 1. COMMANDING OFFICER DASHBOARD                           */}
         {/* ========================================================= */}
-        {activePortal === 'command' && (currentUser.role === 'command' || currentUser.role === 'medical') && (
+        {activePortal === 'command' && (currentUser.role === 'developer' || currentUser.role === 'managing_agent') && (
           <div className="space-y-6">
             {/* Top Stat Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between">
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between hover:scale-[1.02] hover:shadow-[0_0_15px_rgba(249,115,22,0.15)] transition-all duration-300">
                 <div>
                   <p className="text-xs font-medium text-slate-400">Total Personnel Monitored</p>
                   <p className="text-2xl font-bold text-slate-100 mt-1">{metrics.total}</p>
@@ -334,6 +639,77 @@ export default function App() {
                 </div>
                 <div className="p-3 bg-emerald-950/40 border border-emerald-900/50 rounded-lg text-emerald-400">
                   <Activity className="h-6 w-6" />
+                </div>
+              </div>
+            </div>
+
+            {/* Real-Time Tactical Deployment Map */}
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 relative overflow-hidden glass-panel">
+              <div className="flex items-center justify-between mb-4 relative z-10">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-200">Live Tactical Deployment & Stress Zones</h3>
+                  <p className="text-xs text-slate-400">Real-time geospatial tracking of active units</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Stable</span>
+                  <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="w-2 h-2 rounded-full bg-amber-500"></span> Elevated</span>
+                  <span className="flex items-center gap-1 text-[10px] text-slate-400"><span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span> Critical</span>
+                </div>
+              </div>
+              
+              <div className="h-64 w-full bg-slate-950/80 rounded-lg border border-slate-800/80 relative map-grid flex items-center justify-center overflow-hidden">
+                {/* Radar Sweep Effect */}
+                <div className="absolute w-96 h-96 animate-radar-sweep opacity-20 pointer-events-none"></div>
+                
+                {/* Simulated Map Markers */}
+                <div className="absolute top-[20%] left-[30%] flex flex-col items-center group cursor-crosshair z-10">
+                  <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)] group-hover:scale-150 transition-all duration-300"></div>
+                  <span className="text-[9px] text-emerald-400 mt-1 font-mono bg-slate-900/80 px-1 rounded border border-emerald-900/30">104 Bn (A)</span>
+                  
+                  {/* Tooltip */}
+                  <div className="absolute top-8 left-1/2 -translate-x-1/2 w-48 bg-slate-900/95 border border-emerald-900/50 rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl backdrop-blur-md">
+                    <p className="text-xs font-bold text-slate-100 mb-1 border-b border-slate-700 pb-1">104 Battalion (Alpha)</p>
+                    <div className="flex justify-between text-[10px] text-slate-300"><span>Personnel:</span> <span>142 Active</span></div>
+                    <div className="flex justify-between text-[10px] text-slate-300"><span>Avg Stress:</span> <span className="text-emerald-400 font-bold">24/100</span></div>
+                    <div className="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800"><span>Operation:</span> <span>Border Patrol</span></div>
+                  </div>
+                </div>
+                
+                <div className="absolute top-[45%] left-[65%] flex flex-col items-center group cursor-crosshair z-10">
+                  <div className="w-3 h-3 rounded-full bg-amber-500 animate-pulse-dot-amber group-hover:scale-150 transition-all duration-300"></div>
+                  <span className="text-[9px] text-amber-400 mt-1 font-mono bg-slate-900/80 px-1 rounded border border-amber-900/30">78 Bn</span>
+
+                  <div className="absolute top-8 left-1/2 -translate-x-1/2 w-48 bg-slate-900/95 border border-amber-900/50 rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl backdrop-blur-md">
+                    <p className="text-xs font-bold text-slate-100 mb-1 border-b border-slate-700 pb-1">78 Battalion (Reserve)</p>
+                    <div className="flex justify-between text-[10px] text-slate-300"><span>Personnel:</span> <span>86 Active</span></div>
+                    <div className="flex justify-between text-[10px] text-slate-300"><span>Avg Stress:</span> <span className="text-amber-400 font-bold">65/100</span></div>
+                    <div className="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800"><span>Operation:</span> <span>Urban Control</span></div>
+                  </div>
+                </div>
+
+                <div className="absolute top-[70%] left-[40%] flex flex-col items-center group cursor-crosshair z-20">
+                  <div className="w-4 h-4 rounded-full bg-rose-500 animate-pulse-dot group-hover:scale-150 transition-all duration-300"></div>
+                  <span className="text-[9px] text-rose-400 mt-1 font-mono bg-slate-900/90 px-2 py-0.5 rounded border border-rose-900/50 shadow-[0_0_10px_rgba(225,29,72,0.3)] font-bold">104 Bn (B) - CRITICAL ALERT</span>
+
+                  <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-56 bg-slate-900/95 border border-rose-600/50 rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-[0_0_20px_rgba(225,29,72,0.2)] backdrop-blur-md">
+                    <p className="text-xs font-bold text-rose-400 mb-1 border-b border-rose-900/50 pb-1 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> 104 Battalion (Bravo)</p>
+                    <div className="flex justify-between text-[10px] text-slate-300"><span>Personnel:</span> <span>112 Active</span></div>
+                    <div className="flex justify-between text-[10px] text-slate-300"><span>Avg Stress:</span> <span className="text-rose-400 font-bold">88/100</span></div>
+                    <div className="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800"><span>Alert Reason:</span> <span className="text-rose-400">Sleep Deprivation</span></div>
+                    <div className="flex justify-between text-[10px] text-slate-300 mt-1"><span>Ongoing Operation:</span> <span>High-Intensity Ops</span></div>
+                  </div>
+                </div>
+                
+                <div className="absolute top-[30%] left-[75%] flex flex-col items-center group cursor-crosshair z-10">
+                  <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)] group-hover:scale-150 transition-all duration-300"></div>
+                  <span className="text-[9px] text-emerald-400 mt-1 font-mono bg-slate-900/80 px-1 rounded border border-emerald-900/30">42 Bn</span>
+
+                  <div className="absolute top-8 left-1/2 -translate-x-1/2 w-48 bg-slate-900/95 border border-emerald-900/50 rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl backdrop-blur-md">
+                    <p className="text-xs font-bold text-slate-100 mb-1 border-b border-slate-700 pb-1">42 Battalion (Support)</p>
+                    <div className="flex justify-between text-[10px] text-slate-300"><span>Personnel:</span> <span>54 Active</span></div>
+                    <div className="flex justify-between text-[10px] text-slate-300"><span>Avg Stress:</span> <span className="text-emerald-400 font-bold">18/100</span></div>
+                    <div className="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800"><span>Operation:</span> <span>Logistics</span></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -419,14 +795,30 @@ export default function App() {
               </div>
             </div>
 
-            {/* Filterable Personnel Data Table */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-              <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-200">Personnel Monitoring Roster</h3>
-                  <p className="text-xs text-slate-400">Real-time telemetry and risk prediction</p>
-                </div>
-                {/* Filters */}
+            {/* Command Tabs */}
+            <div className="flex items-center gap-4 border-b border-slate-800 pb-2 mb-4 mt-6">
+              <button 
+                onClick={() => setCommandTab('roster')}
+                className={`text-sm font-semibold px-2 py-1 transition ${commandTab === 'roster' ? 'text-orange-400 border-b-2 border-orange-500' : 'text-slate-400 hover:text-slate-200'}`}
+              >
+                Monitoring Roster
+              </button>
+              <button 
+                onClick={() => setCommandTab('requests')}
+                className={`text-sm font-semibold px-2 py-1 transition ${commandTab === 'requests' ? 'text-orange-400 border-b-2 border-orange-500' : 'text-slate-400 hover:text-slate-200'}`}
+              >
+                Access Requests
+              </button>
+            </div>
+
+            {commandTab === 'roster' ? (
+              <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+                <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-200">Personnel Monitoring Roster</h3>
+                    <p className="text-xs text-slate-400">Real-time telemetry and risk prediction</p>
+                  </div>
+                  {/* Filters */}
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-2">
                     <Filter className="h-3.5 w-3.5 text-slate-400" />
@@ -510,13 +902,40 @@ export default function App() {
                 </table>
               </div>
             </div>
+            ) : (
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <h3 className="text-sm font-semibold text-slate-200 mb-4">Pending Access Requests</h3>
+                {accessRequests.filter(r => r.status === 'pending').length === 0 ? (
+                  <p className="text-sm text-slate-400">No pending requests.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {accessRequests.filter(r => r.status === 'pending').map(req => (
+                      <div key={req.id} className="bg-slate-950 border border-slate-800 p-3 rounded-lg flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-slate-200">{req.name}</p>
+                          <p className="text-xs text-slate-400">{req.rank} • {req.unit}</p>
+                          <p className="text-[10px] text-slate-500 mt-1">Requested: {new Date(req.timestamp).toLocaleString()}</p>
+                        </div>
+                        <button 
+                          onClick={() => handleApproveRequest(req.id)}
+                          disabled={isActionLoading}
+                          className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded transition"
+                        >
+                          Approve & Generate Code
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
         {/* ========================================================= */}
         {/* 2. MEDICAL OFFICER / COUNSELOR PORTAL                      */}
         {/* ========================================================= */}
-        {activePortal === 'medical' && (currentUser.role === 'command' || currentUser.role === 'medical') && (
+        {activePortal === 'medical' && (currentUser.role === 'developer' || currentUser.role === 'managing_agent') && (
           <div className="space-y-6">
             <div className="bg-gradient-to-r from-slate-900 via-emerald-950/30 to-slate-900 border border-emerald-900/40 rounded-xl p-5">
               <div className="flex items-center gap-3">
@@ -532,7 +951,7 @@ export default function App() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {personnelList.filter(p => p.riskLevel === 'Critical' || p.riskLevel === 'High').slice(0, 6).map(officer => (
-                <div key={officer.id} className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+                <div key={officer.id} className={`glass-panel p-5 flex flex-col justify-between hover:scale-[1.02] transition-all duration-300 ${officer.riskLevel === 'Critical' ? 'glass-glow-red border-rose-900/50' : 'border border-slate-700/50 hover:border-slate-500'}`}>
                   <div>
                     <div className="flex justify-between items-start mb-3">
                       <div>
@@ -594,7 +1013,7 @@ export default function App() {
         {/* ========================================================= */}
         {/* 3. FIELD PERSONNEL / SOLDIER MOBILE VIEW                   */}
         {/* ========================================================= */}
-        {activePortal === 'soldier' && currentUser.role === 'soldier' && activeSoldier && (
+        {activePortal === 'soldier' && currentUser.role === 'personnel' && activeSoldier && (
           <div className="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col min-h-[650px]">
             {/* Top Header */}
             <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between">
@@ -614,27 +1033,68 @@ export default function App() {
 
             {/* Content Body */}
             <div className="p-4 flex-1 space-y-4 overflow-y-auto">
-              {/* Daily Wellness Gauges */}
-              <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-slate-400 font-medium">Daily Recovery Score</span>
-                  <span className={`font-bold ${activeSoldier.riskLevel === 'Critical' ? 'text-rose-400' : 'text-emerald-400'}`}>
-                    {100 - activeSoldier.stressScore} / 100
-                  </span>
-                </div>
-                <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
-                  <div className={`${activeSoldier.riskLevel === 'Critical' ? 'bg-rose-500' : 'bg-emerald-500'} h-full`} style={{ width: `${100 - activeSoldier.stressScore}%` }}></div>
+              {/* Daily Wellness Gauges (Emoji Based for Personnel) */}
+              <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-4">
+                <div className="text-center space-y-2">
+                  <p className="text-xs text-slate-400 font-medium uppercase tracking-wider">Current Stress Level</p>
+                  <div className="text-6xl my-2">
+                    {activeSoldier.riskLevel === 'Critical' ? '🥵' :
+                     activeSoldier.riskLevel === 'High' ? '😰' :
+                     activeSoldier.riskLevel === 'Moderate' ? '🤨' : '😎'}
+                  </div>
+                  <p className={`text-lg font-bold ${
+                    activeSoldier.riskLevel === 'Critical' ? 'text-rose-400' :
+                    activeSoldier.riskLevel === 'High' ? 'text-orange-400' :
+                    activeSoldier.riskLevel === 'Moderate' ? 'text-yellow-400' : 'text-emerald-400'
+                  }`}>
+                    {activeSoldier.riskLevel === 'Critical' ? 'Severe Stress / Exhausted' :
+                     activeSoldier.riskLevel === 'High' ? 'High Stress / Fatigued' :
+                     activeSoldier.riskLevel === 'Moderate' ? 'Moderate Stress' : 'Low Stress / Relaxed'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-2">Stress Score: {activeSoldier.stressScore}/100</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-2 text-center text-xs">
-                  <div className="bg-slate-900 p-2 rounded-lg border border-slate-800">
+                <div className="grid grid-cols-2 gap-2 pt-2 text-center text-xs border-t border-slate-800/50">
+                  <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 flex flex-col items-center gap-1">
                     <span className="text-[10px] text-slate-500 block">Sleep Sync</span>
-                    <span className="font-semibold text-slate-200">{activeSoldier.sleepHours} Hours</span>
+                    <span className="text-2xl">
+                      {activeSoldier.sleepHours >= 7 ? '😴' : '🥱'}
+                    </span>
+                    <span className="font-semibold text-slate-300">
+                      {activeSoldier.sleepHours >= 7 ? 'Sufficient' : 'Deprived'}
+                    </span>
                   </div>
-                  <div className="bg-slate-900 p-2 rounded-lg border border-slate-800">
-                    <span className="text-[10px] text-slate-500 block">Heart Rate</span>
-                    <span className="font-semibold text-slate-200">{activeSoldier.rhr} BPM</span>
+                  <div className="bg-slate-900 p-3 rounded-lg border border-slate-800 flex flex-col items-center justify-between gap-1 relative overflow-hidden">
+                    <span className="text-[10px] text-slate-500 block z-10">Live Heart Rhythm</span>
+                    <div className="ekg-container h-8 w-full opacity-60 z-0 my-1">
+                      <div className="ekg-line text-rose-500 flex items-center h-full">
+                        <svg viewBox="0 0 100 20" className="h-full w-full stroke-current fill-none stroke-[1.5]" preserveAspectRatio="none">
+                          <polyline points="0,10 20,10 25,0 30,20 35,10 100,10" />
+                          <polyline points="100,10 120,10 125,0 130,20 135,10 200,10" />
+                        </svg>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 z-10">
+                      <Heart className="h-3.5 w-3.5 text-rose-500 animate-pulse" />
+                      <span className="font-semibold text-slate-200">{activeSoldier.rhr} BPM</span>
+                    </div>
                   </div>
+                </div>
+
+                {/* Extra Features */}
+                <div className="pt-3 border-t border-slate-800/50 grid grid-cols-2 gap-2">
+                  <button 
+                    onClick={handleDownloadReport}
+                    className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] py-2 rounded-lg border border-slate-700 transition flex items-center justify-center gap-1"
+                  >
+                    <Activity className="h-3.5 w-3.5" /> Download Report
+                  </button>
+                  <button 
+                    onClick={handleSyncWearable}
+                    className="w-full bg-blue-900/40 hover:bg-blue-800/60 text-blue-400 text-[11px] py-2 rounded-lg border border-blue-800/50 transition flex items-center justify-center gap-1"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Sync Wearable
+                  </button>
                 </div>
               </div>
 
@@ -668,6 +1128,15 @@ export default function App() {
                       </div>
                     </div>
                   ))}
+                  {isAITyping && (
+                    <div className="flex justify-start">
+                      <div className="max-w-[85%] p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 flex items-center gap-1.5 h-8">
+                        <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-pulse"></span>
+                        <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></span>
+                        <span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></span>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <form onSubmit={handleSendMessage} className="flex gap-1.5 pt-2 border-t border-slate-800">
                   <input 
@@ -685,8 +1154,8 @@ export default function App() {
 
               {/* SOS Emergency Button */}
               <button 
-                onClick={() => alert("SOS Alert dispatched to Unit Medical Officer & Commanding Officer.")}
-                className="w-full bg-rose-600 hover:bg-rose-500 text-white font-semibold py-2.5 rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs"
+                onClick={() => showToast("SOS Alert dispatched to Unit Medical Officer & Commanding Officer.", "error")}
+                className="w-full bg-rose-600 hover:bg-rose-500 text-white font-semibold py-2.5 rounded-xl shadow-[0_0_15px_rgba(225,29,72,0.3)] hover:shadow-[0_0_20px_rgba(225,29,72,0.5)] transition-all flex items-center justify-center gap-2 text-xs"
               >
                 <PhoneCall className="h-4 w-4" /> Confidential SOS / Request Counseling
               </button>
@@ -696,65 +1165,101 @@ export default function App() {
 
       </main>
 
-      {/* --- OFFICER REVIEW & INTERVENTION MODAL --- */}
+      {/* --- OFFICER REVIEW & INTERVENTION PANEL (SLIDING DRAWER) --- */}
       {activeOfficerModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex justify-between items-start border-b border-slate-800 pb-3">
-              <div>
-                <h3 className="text-base font-semibold text-slate-100">{activeOfficerModal.name}</h3>
-                <p className="text-xs text-slate-400">{activeOfficerModal.rank} • {activeOfficerModal.unit}</p>
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-sm animate-fade-in">
+          <div className="w-full max-w-md h-full bg-slate-900/90 glass-panel border-l border-slate-700/50 p-6 shadow-[-10px_0_30px_rgba(0,0,0,0.5)] overflow-y-auto flex flex-col">
+            <div className="flex justify-between items-start border-b border-slate-700/50 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-slate-800 flex items-center justify-center text-slate-300 font-bold border border-slate-700">
+                  {activeOfficerModal.name.substring(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-100">{activeOfficerModal.name}</h3>
+                  <p className="text-xs text-slate-400">{activeOfficerModal.rank} • {activeOfficerModal.unit}</p>
+                </div>
               </div>
               <button 
                 onClick={() => setActiveOfficerModal(null)}
-                className="text-slate-400 hover:text-slate-200 text-sm"
+                className="p-1 text-slate-400 hover:text-slate-100 bg-slate-800 rounded transition"
               >
-                ✕
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs bg-slate-950 p-3 rounded-lg border border-slate-800">
-                <span>Calculated Stress Score</span>
-                <span className="font-bold text-rose-400">{activeOfficerModal.stressScore} / 100</span>
+            <div className="flex-1 space-y-6 mt-6">
+              {/* AI Diagnostic Summary */}
+              <div className="p-4 rounded-lg bg-emerald-950/20 border border-emerald-900/40">
+                <h4 className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5 mb-2">
+                  <Brain className="h-4 w-4" /> AI Diagnostic Summary
+                </h4>
+                <p className="text-sm text-slate-300 leading-relaxed">
+                  Based on continuous telemetry, {activeOfficerModal.name} is showing {activeOfficerModal.riskLevel === 'Critical' ? 'severe signs of psychological exhaustion' : 'elevated stress markers'}. A primary driver is a sleep deficit averaging {activeOfficerModal.sleepHours}h over {activeOfficerModal.consecutiveShifts} consecutive shifts.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-slate-950/50 p-3 rounded-lg border border-slate-800">
+                  <span className="text-[10px] text-slate-500 block uppercase tracking-wider">Calculated Stress</span>
+                  <span className={`text-2xl font-bold ${activeOfficerModal.stressScore > 70 ? 'text-rose-500' : 'text-amber-500'}`}>{activeOfficerModal.stressScore}<span className="text-sm text-slate-500">/100</span></span>
+                </div>
+                <div className="bg-slate-950/50 p-3 rounded-lg border border-slate-800">
+                  <span className="text-[10px] text-slate-500 block uppercase tracking-wider">Burnout Prob</span>
+                  <span className="text-2xl font-bold text-orange-400">{activeOfficerModal.burnoutProb}%</span>
+                </div>
               </div>
 
               {/* Radar Chart: Individual Biomarkers */}
-              <div className="h-48 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <RadarChart data={[
-                    { subject: 'Sleep Deficit', A: 100 - activeOfficerModal.sleepHours * 10 },
-                    { subject: 'HRV Strain', A: 100 - activeOfficerModal.hrvMs },
-                    { subject: 'Shift Fatigue', A: activeOfficerModal.consecutiveShifts * 7 },
-                    { subject: 'Psych Index', A: activeOfficerModal.phq9Score * 3.5 },
-                  ]}>
-                    <PolarGrid stroke="#334155" />
-                    <PolarAngleAxis dataKey="subject" stroke="#94a3b8" fontSize={10} />
-                    <Radar name="Officer" dataKey="A" stroke="#f43f5e" fill="#f43f5e" fillOpacity={0.4} />
-                  </RadarChart>
-                </ResponsiveContainer>
+              <div>
+                <h4 className="text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wider">Biometric Deep Dive</h4>
+                <div className="h-56 w-full bg-slate-950/50 rounded-lg border border-slate-800 p-2">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RadarChart data={[
+                      { subject: 'Sleep Deficit', A: Math.max(0, 100 - activeOfficerModal.sleepHours * 10) },
+                      { subject: 'HRV Strain', A: Math.max(0, 100 - activeOfficerModal.hrvMs) },
+                      { subject: 'Shift Fatigue', A: Math.min(100, activeOfficerModal.consecutiveShifts * 7) },
+                      { subject: 'Psych Index', A: Math.min(100, activeOfficerModal.phq9Score * 3.5) },
+                      { subject: 'RHR Elev', A: Math.max(0, activeOfficerModal.rhr - 60) },
+                    ]}>
+                      <PolarGrid stroke="#334155" />
+                      <PolarAngleAxis dataKey="subject" stroke="#94a3b8" fontSize={10} />
+                      <Radar name="Officer" dataKey="A" stroke="#10b981" fill="#10b981" fillOpacity={0.4} />
+                      <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#f8fafc' }} />
+                    </RadarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             </div>
 
             {/* Quick Command Actions */}
-            <div className="space-y-2 pt-2 border-t border-slate-800">
-              <p className="text-xs font-medium text-slate-300">Trigger Command Interventions:</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button 
-                  onClick={() => handleAction(activeOfficerModal.id, 'leave')}
-                  className="bg-emerald-700 hover:bg-emerald-600 text-white text-xs py-2 rounded font-medium transition"
-                >
-                  Grant 48h Mandatory Leave
-                </button>
-                <button 
-                  onClick={() => handleAction(activeOfficerModal.id, 'reassign')}
-                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs py-2 rounded border border-slate-700 transition"
-                >
-                  Reassign Light Shift
-                </button>
-              </div>
+            <div className="pt-6 mt-6 border-t border-slate-800 space-y-3">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Execute Interventions</p>
+              <button 
+                onClick={() => handleAction(activeOfficerModal.id, 'leave')}
+                disabled={isActionLoading}
+                className={`${isActionLoading ? 'bg-emerald-900 text-emerald-500' : 'bg-emerald-600 hover:bg-emerald-500 text-white'} w-full text-sm py-3 rounded-lg font-medium transition shadow-lg shadow-emerald-900/20`}
+              >
+                {isActionLoading ? 'Processing...' : 'Prescribe 48h Mandatory Leave'}
+              </button>
+              <button 
+                onClick={() => handleAction(activeOfficerModal.id, 'reassign')}
+                disabled={isActionLoading}
+                className={`${isActionLoading ? 'bg-slate-800 text-slate-500' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'} w-full text-sm py-3 rounded-lg font-medium transition border border-slate-700`}
+              >
+                {isActionLoading ? 'Processing...' : 'Reassign to Light Duty'}
+              </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Global Hackathon Toast Notification System */}
+      {toast && (
+        <div className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 animate-[bounce_0.5s_infinite] transition-all duration-300 ${
+          toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+        }`}>
+          {toast.type === 'error' ? <AlertTriangle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+          <span className="text-sm font-semibold">{toast.message}</span>
         </div>
       )}
     </div>

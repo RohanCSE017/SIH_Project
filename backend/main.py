@@ -1,7 +1,15 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
+from pydantic import BaseModel
+import smtplib
+from email.mime.text import MIMEText
+import os
+import random
+import string
+from dotenv import load_dotenv
 
+load_dotenv()
 
 # ============================================================
 # APPLICATION
@@ -24,7 +32,10 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://127.0.0.1:5173"
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+        "*"
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -104,6 +115,39 @@ missions = [
 
 audit_logs = []
 
+access_requests_db = []
+approved_personnel_credentials = {
+    "shubhadas": "70009"
+}
+
+# ============================================================
+# AUTHENTICATION MOCK DATA
+# ============================================================
+
+admin_users = {
+    "rohankum": {
+        "id": "rohankum",
+        "name": "Admin 1",
+        "role": "developer",
+        "personal_code": "70017"
+    },
+    "iteshkum": {
+        "id": "iteshkum",
+        "name": "Admin 2",
+        "role": "managing_agent",
+        "personal_code": "70025"
+    }
+}
+
+class LoginRequest(BaseModel):
+    user_id: str
+    personal_code: str
+
+class AccessRequest(BaseModel):
+    name: str
+    rank: str
+    unit: str
+
 
 # ============================================================
 # HELPER
@@ -116,6 +160,123 @@ def create_audit(action, user="SYSTEM"):
         "action": action
     })
 
+
+# ============================================================
+# AUTHENTICATION ENDPOINTS
+# ============================================================
+
+@app.post("/api/auth/login")
+def login(req: LoginRequest):
+    # 1. Check if user is an Admin (Developer / Managing Agent)
+    if req.user_id in admin_users:
+        user = admin_users[req.user_id]
+        if user["personal_code"] == req.personal_code:
+            create_audit(f"Admin login successful for {req.user_id}", user=req.user_id)
+            return {
+                "message": "Login successful",
+                "user": {
+                    "id": user["id"],
+                    "name": user["name"],
+                    "role": user["role"]
+                }
+            }
+        else:
+            create_audit(f"Failed admin login attempt for {req.user_id}", user=req.user_id)
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid personal code")
+
+    # 2. Check if user is Personnel
+    if req.user_id in approved_personnel_credentials:
+        if req.personal_code == approved_personnel_credentials[req.user_id]:
+            create_audit(f"Personnel login successful for {req.user_id}", user=req.user_id)
+            return {
+                "message": "Login successful",
+                "user": {
+                    "id": req.user_id,
+                    "name": req.user_id,
+                    "role": "personnel"
+                }
+            }
+        else:
+            create_audit(f"Failed personnel login attempt for {req.user_id}", user=req.user_id)
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid personal code")
+    
+    # 3. User not found
+    create_audit(f"Failed login attempt for unknown user {req.user_id}", user="UNKNOWN")
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+
+@app.post("/api/auth/request-access")
+def request_access(req: AccessRequest, background_tasks: BackgroundTasks):
+    admin_email = "kumarrohan2081@gmail.com"
+    request_id = f"REQ{len(access_requests_db) + 1:03d}"
+    access_requests_db.append({
+        "id": request_id,
+        "name": req.name,
+        "rank": req.rank,
+        "unit": req.unit,
+        "status": "pending",
+        "timestamp": datetime.now().isoformat()
+    })
+
+    sender_email = os.environ.get("GMAIL_USER")
+    sender_password = os.environ.get("GMAIL_PASSWORD")
+    
+    def send_email():
+        if not sender_email or not sender_password:
+            print(f"MOCK EMAIL: New access request {request_id} from {req.name} ({req.rank}, {req.unit}) to {admin_email}")
+            return
+            
+        try:
+            msg = MIMEText(f"New User Access Request for SANKALP System:\n\nID: {request_id}\nName: {req.name}\nRank: {req.rank}\nUnit: {req.unit}\n\nPlease login to the dashboard to generate a verification code for this user.")
+            msg['Subject'] = f'SANKALP System - New Access Request: {req.name}'
+            msg['From'] = sender_email
+            msg['To'] = admin_email
+            
+            server = smtplib.SMTP_SSL('smtp.gmail.com', 465)
+            server.login(sender_email, sender_password)
+            server.send_message(msg)
+            server.quit()
+            print(f"Successfully sent access request email to {admin_email}")
+        except Exception as e:
+            print(f"Failed to send email: {e}")
+
+    background_tasks.add_task(send_email)
+    return {"message": "Request submitted successfully", "request_id": request_id}
+
+@app.get("/api/auth/requests")
+def get_access_requests():
+    return {"requests": access_requests_db}
+
+class ApproveRequestData(BaseModel):
+    request_id: str
+
+@app.post("/api/auth/approve-request")
+def approve_request(req: ApproveRequestData):
+    for r in access_requests_db:
+        if r["id"] == req.request_id and r["status"] == "pending":
+            r["status"] = "approved"
+            
+            # Generate credentials
+            new_user_id = r["name"].lower().replace(" ", "")
+            new_pin = "".join(random.choices(string.digits, k=5))
+            
+            # Ensure unique user ID
+            base_user_id = new_user_id
+            counter = 1
+            while new_user_id in approved_personnel_credentials:
+                new_user_id = f"{base_user_id}{counter}"
+                counter += 1
+                
+            approved_personnel_credentials[new_user_id] = new_pin
+            create_audit(f"Approved access request {req.request_id}. User ID: {new_user_id}")
+            
+            return {
+                "message": "Request approved",
+                "user_id": new_user_id,
+                "personal_code": new_pin
+            }
+            
+    raise HTTPException(status_code=404, detail="Request not found or already processed")
 
 # ============================================================
 # ROOT
