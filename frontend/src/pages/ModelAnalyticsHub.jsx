@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Brain, Activity, Shield, TrendingUp, AlertTriangle, CheckCircle2, 
-  Settings, Zap, BarChart3, Crosshair, Thermometer, ShieldAlert, WifiOff
+  Database, Sparkles
 } from 'lucide-react';
 import { 
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, 
@@ -87,7 +87,7 @@ export default function ModelAnalyticsHub() {
           <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
             <div className="flex justify-between items-start mb-2">
               <span className="text-sm text-slate-400">Global Accuracy</span>
-              <Crosshair className="h-4 w-4 text-emerald-400" />
+              <Sparkles className="h-4 w-4 text-emerald-400" />
             </div>
             <div className="text-2xl font-bold text-white mb-1">94.2%</div>
             <div className="text-xs text-emerald-400 flex items-center gap-1">
@@ -107,7 +107,7 @@ export default function ModelAnalyticsHub() {
           <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
             <div className="flex justify-between items-start mb-2">
               <span className="text-sm text-slate-400">Inference Latency</span>
-              <Zap className="h-4 w-4 text-amber-400" />
+              <Activity className="h-4 w-4 text-amber-400" />
             </div>
             <div className="text-2xl font-bold text-white mb-1">124 ms</div>
             <div className="text-xs text-emerald-400 flex items-center gap-1">
@@ -130,7 +130,7 @@ export default function ModelAnalyticsHub() {
           <div className="lg:col-span-1 space-y-6">
             <div className={`bg-slate-800/50 border ${theme.border} rounded-xl p-5 transition-colors duration-500`}>
               <h2 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-                <Settings className="h-4 w-4" /> Live Confidence Sandbox
+                <Database className="h-4 w-4" /> Live Confidence Sandbox
               </h2>
               
               <div className="space-y-5">
@@ -205,7 +205,7 @@ export default function ModelAnalyticsHub() {
             {/* COMPONENT 4: Stress Test Simulator */}
             <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-5">
               <h2 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-                <Thermometer className="h-4 w-4" /> Edge Case Simulator
+                <Activity className="h-4 w-4" /> Edge Case Simulator
               </h2>
               <div className="space-y-2">
                 <button 
@@ -219,7 +219,7 @@ export default function ModelAnalyticsHub() {
                   className={`w-full text-left px-3 py-2 rounded-md text-xs border transition-colors ${stressState === 'Noisy' ? 'bg-amber-500/20 border-amber-500/50 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'}`}
                 >
                   <div className="flex items-center gap-2">
-                    <WifiOff className="h-3 w-3" /> Simulate Missing Telemetry (Noisy)
+                    <Activity className="h-3 w-3" /> Simulate Missing Telemetry (Noisy)
                   </div>
                 </button>
                 <button 
@@ -227,7 +227,7 @@ export default function ModelAnalyticsHub() {
                   className={`w-full text-left px-3 py-2 rounded-md text-xs border transition-colors ${stressState === 'Out of Distribution' ? 'bg-red-500/20 border-red-500/50 text-red-300' : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'}`}
                 >
                   <div className="flex items-center gap-2">
-                    <ShieldAlert className="h-3 w-3" /> Out-of-Distribution Input
+                    <AlertTriangle className="h-3 w-3" /> Out-of-Distribution Input
                   </div>
                 </button>
               </div>

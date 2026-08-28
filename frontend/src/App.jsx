@@ -629,21 +629,6 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* ========================================================= */}
         {activePortal === 'command' && (currentUser.role === 'developer' || currentUser.role === 'managing_agent') && (
           <div className="space-y-6">
-            {/* AI Highlight Banner */}
-            <div className="bg-gradient-to-r from-blue-900/40 to-emerald-900/40 border border-blue-500/30 rounded-xl p-4 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Brain className="h-4 w-4 text-emerald-400" /> SIH Special Feature: Live AI Confidence Sandbox
-                </h3>
-                <p className="text-xs text-slate-400 mt-1">Test the SANKALP Hybrid Ensemble model dynamically with custom biometric inputs.</p>
-              </div>
-              <button 
-                onClick={() => setActivePortal('admin')}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg shadow-lg shadow-blue-900/50 transition-all"
-              >
-                Open Confidence Sandbox
-              </button>
-            </div>
             
             {/* Top Stat Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
