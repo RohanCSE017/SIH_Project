@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Brain, Activity, Shield, TrendingUp, AlertTriangle, CheckCircle2, 
-  Database, Sparkles
+  Database, Activity, Shield, TrendingUp, AlertTriangle, 
+  Brain, CheckCircle2, RotateCcw, Play, BarChart2, Layers
 } from 'lucide-react';
 import { 
-  LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, 
-  Tooltip, ResponsiveContainer, AreaChart, Area, Legend
+  LineChart, Line, AreaChart, Area, XAxis, YAxis, 
+  CartesianGrid, Tooltip, ResponsiveContainer 
 } from 'recharts';
 
 export default function ModelAnalyticsHub() {
@@ -15,31 +15,53 @@ export default function ModelAnalyticsHub() {
   const [hrv, setHrv] = useState(45);
   const [simulatedRisk, setSimulatedRisk] = useState('Low');
   const [confidence, setConfidence] = useState(94.2);
-  const [stressState, setStressState] = useState('Normal'); // For stress test simulator
+  const [threshold, setThreshold] = useState(0.50);
 
-  // Dynamic Confidence Simulator Effect
+  const handleReset = () => {
+    setSleepHours(6.5);
+    setConsecutiveShifts(4);
+    setHrv(45);
+    setThreshold(0.50);
+  };
+
   useEffect(() => {
     let baseConf = 95;
     let risk = 'Low';
-    
-    // Penalize confidence if inputs are extreme or noisy
-    if (stressState === 'Noisy') baseConf -= 15;
-    if (stressState === 'Out of Distribution') baseConf -= 35;
 
-    // Simulate Model Logic
     if (sleepHours < 4 && consecutiveShifts > 6) {
       risk = 'Critical';
-      baseConf -= 5; 
+      baseConf -= 38; 
     } else if (sleepHours < 5.5 || hrv < 35) {
       risk = 'High';
-      baseConf -= 3;
-    } else if (sleepHours < 6.5) {
+      baseConf -= 18;
+    } else if (sleepHours <= 6.5) {
       risk = 'Moderate';
+      baseConf -= 5;
     }
 
     setSimulatedRisk(risk);
-    setConfidence(Math.max(45, baseConf + (Math.random() * 2 - 1))); // Add slight jitter
-  }, [sleepHours, consecutiveShifts, hrv, stressState]);
+    setConfidence(Math.max(45, baseConf + (Math.random() * 2 - 1))); 
+  }, [sleepHours, consecutiveShifts, hrv]);
+
+  const baseNegatives = 12293;
+  const basePositives = 8198;
+  
+  const thresholdShift = (threshold - 0.5) * 2; 
+  
+  const fpCount = Math.max(0, Math.round(983 - (thresholdShift * 800)));
+  const tnCount = baseNegatives - fpCount;
+  
+  const fnCount = Math.max(0, Math.round(328 + (thresholdShift * 4000)));
+  const tpCount = basePositives - fnCount;
+
+  const tnPercent = ((tnCount / baseNegatives) * 100).toFixed(1);
+  const fpPercent = ((fpCount / baseNegatives) * 100).toFixed(1);
+  const fnPercent = ((fnCount / basePositives) * 100).toFixed(1);
+  const tpPercent = ((tpCount / basePositives) * 100).toFixed(1);
+
+  const sparkData = [
+    { v: 10 }, { v: 25 }, { v: 15 }, { v: 45 }, { v: 30 }, { v: 60 }, { v: 85 }
+  ];
 
   const rocData = [
     { fpr: 0, tpr: 0 },
@@ -50,251 +72,298 @@ export default function ModelAnalyticsHub() {
     { fpr: 1, tpr: 1 },
   ];
 
-  const getConfidenceTheme = () => {
-    if (confidence >= 85) return { color: 'text-emerald-400', bg: 'bg-emerald-400', border: 'border-emerald-500/30', badge: 'Optimal Reliability' };
-    if (confidence >= 60) return { color: 'text-amber-400', bg: 'bg-amber-400', border: 'border-amber-500/30', badge: 'Verification Recommended' };
-    return { color: 'text-red-400', bg: 'bg-red-400', border: 'border-red-500/30', badge: 'Human-in-the-loop Flagged' };
-  };
-
-  const theme = getConfidenceTheme();
-
   return (
-    <div className="flex-1 overflow-y-auto p-6 bg-slate-900 text-slate-200">
+    <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-[#0b111e] text-slate-200 min-h-full font-sans">
       <div className="max-w-7xl mx-auto space-y-6">
         
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-cyan-900/30 pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-              <Brain className="h-6 w-6 text-emerald-400" />
-              Model Performance & Analytics Hub
+            <h1 className="text-2xl font-bold text-white flex items-center gap-3">
+              <Database className="h-6 w-6 text-[#06b6d4]" />
+              SANKALP: ML Model Evaluation Hub
             </h1>
-            <p className="text-slate-400 text-sm mt-1">Live Evaluation Metrics for SANKALP Ensemble Architecture</p>
+            <p className="text-slate-400 text-sm mt-1 font-mono tracking-wide">MHA Digital Platform • Predictive Personnel Welfare System</p>
           </div>
-          <div className="flex gap-2">
-            <span className="px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-xs text-emerald-400 flex items-center gap-1">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              Inference Engine: Online
-            </span>
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-[#111a2e] border border-[#10b981]/30 rounded-lg shadow-[0_0_15px_rgba(16,185,129,0.1)]">
+            <span className="h-2 w-2 rounded-full bg-[#10b981] animate-pulse"></span>
+            <span className="text-xs font-mono text-[#10b981]">SYSTEM ONLINE</span>
           </div>
         </div>
 
-        {/* COMPONENT 1: Executive KPI Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-[#111a2e] border border-slate-800 hover:border-cyan-500/50 rounded-xl p-4 relative overflow-hidden group transition-all duration-300">
+            <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+              <Shield className="h-16 w-16" />
+            </div>
             <div className="flex justify-between items-start mb-2">
-              <span className="text-sm text-slate-400">Global Accuracy</span>
-              <Sparkles className="h-4 w-4 text-emerald-400" />
+              <span className="text-xs text-slate-400 font-medium">Global Accuracy</span>
+              <span className="text-[10px] text-emerald-400 bg-emerald-950/50 px-1.5 py-0.5 rounded font-mono">+2.1% vs Baseline</span>
             </div>
-            <div className="text-2xl font-bold text-white mb-1">94.2%</div>
-            <div className="text-xs text-emerald-400 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3" /> +2.1% vs Baseline
+            <div className="flex items-end gap-3">
+              <span className="text-3xl font-mono font-bold text-white">94.2%</span>
             </div>
-          </div>
-          
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
-            <div className="flex justify-between items-start mb-2">
-              <span className="text-sm text-slate-400">Macro F1-Score</span>
-              <Activity className="h-4 w-4 text-blue-400" />
-            </div>
-            <div className="text-2xl font-bold text-white mb-1">0.91</div>
-            <div className="text-xs text-slate-400">Balanced class performance</div>
-          </div>
-
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
-            <div className="flex justify-between items-start mb-2">
-              <span className="text-sm text-slate-400">Inference Latency</span>
-              <Activity className="h-4 w-4 text-amber-400" />
-            </div>
-            <div className="text-2xl font-bold text-white mb-1">124 ms</div>
-            <div className="text-xs text-emerald-400 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3 rotate-180" /> -12ms Optimization
+            <div className="h-6 mt-3 w-full opacity-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={sparkData}>
+                  <Line type="monotone" dataKey="v" stroke="#06b6d4" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
           </div>
 
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+          <div className="bg-[#111a2e] border border-slate-800 hover:border-purple-500/50 rounded-xl p-4 relative overflow-hidden group transition-all duration-300">
             <div className="flex justify-between items-start mb-2">
-              <span className="text-sm text-slate-400">Total Inferences</span>
-              <Database className="h-4 w-4 text-purple-400" />
+              <span className="text-xs text-slate-400 font-medium">Macro F1-Score</span>
+              <span className="text-[10px] text-purple-400 bg-purple-950/50 px-1.5 py-0.5 rounded font-mono">Balanced</span>
             </div>
-            <div className="text-2xl font-bold text-white mb-1">20,491</div>
-            <div className="text-xs text-slate-400">Last 7 days</div>
+            <div className="flex items-end gap-3">
+              <span className="text-3xl font-mono font-bold text-white">0.91</span>
+            </div>
+            <div className="h-6 mt-3 w-full opacity-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={sparkData}>
+                  <Line type="monotone" dataKey="v" stroke="#a855f7" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="bg-[#111a2e] border border-slate-800 hover:border-amber-500/50 rounded-xl p-4 relative overflow-hidden group transition-all duration-300">
+            <div className="flex justify-between items-start mb-2">
+              <span className="text-xs text-slate-400 font-medium">Inference Latency</span>
+              <span className="text-[10px] text-emerald-400 bg-emerald-950/50 px-1.5 py-0.5 rounded font-mono">-12ms Opt</span>
+            </div>
+            <div className="flex items-end gap-3">
+              <span className="text-3xl font-mono font-bold text-white">124<span className="text-lg text-slate-500">ms</span></span>
+            </div>
+            <div className="h-6 mt-3 w-full opacity-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={sparkData.slice().reverse()}>
+                  <Line type="monotone" dataKey="v" stroke="#f59e0b" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="bg-[#111a2e] border border-slate-800 hover:border-blue-500/50 rounded-xl p-4 relative overflow-hidden group transition-all duration-300">
+            <div className="flex justify-between items-start mb-2">
+              <span className="text-xs text-slate-400 font-medium">Total Inferences</span>
+              <span className="text-[10px] text-blue-400 bg-blue-950/50 px-1.5 py-0.5 rounded font-mono">Last 7 Days</span>
+            </div>
+            <div className="flex items-end gap-3">
+              <span className="text-3xl font-mono font-bold text-white">20,491</span>
+            </div>
+            <div className="h-6 mt-3 w-full opacity-60">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={sparkData}>
+                  <Area type="monotone" dataKey="v" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.2} strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* COMPONENT 2: Live Prediction Confidence Sandbox */}
-          <div className="lg:col-span-1 space-y-6">
-            <div className={`bg-slate-800/50 border ${theme.border} rounded-xl p-5 transition-colors duration-500`}>
-              <h2 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-                <Database className="h-4 w-4" /> Live Confidence Sandbox
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <div className="xl:col-span-1 space-y-6">
+            <div className="bg-[#111a2e] border border-slate-800 rounded-xl p-5 shadow-xl relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#06b6d4] to-[#10b981]"></div>
+              
+              <h2 className="text-sm font-semibold text-white mb-6 flex items-center gap-2">
+                <Activity className="h-4 w-4 text-[#06b6d4]" /> Real-Time What-If Sandbox
               </h2>
               
-              <div className="space-y-5">
+              <div className="space-y-6">
                 <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-slate-400">Sleep Hours</span>
-                    <span className="text-white">{sleepHours.toFixed(1)} hrs</span>
+                  <div className="flex justify-between text-xs mb-2">
+                    <span className="text-slate-400">Sleep Hours (24h)</span>
+                    <span className="font-mono text-[#06b6d4] bg-[#06b6d4]/10 px-2 py-0.5 rounded">{sleepHours} h</span>
                   </div>
-                  <input type="range" min="2" max="10" step="0.5" value={sleepHours} onChange={(e) => setSleepHours(parseFloat(e.target.value))} className="w-full accent-blue-500" />
+                  <input type="range" min="2" max="12" step="0.5" value={sleepHours} onChange={(e) => setSleepHours(parseFloat(e.target.value))} className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-[#06b6d4]" />
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs mb-2">
+                    <span className="text-slate-400">Heart Rate Var (HRV)</span>
+                    <span className="font-mono text-[#10b981] bg-[#10b981]/10 px-2 py-0.5 rounded">{hrv} ms</span>
+                  </div>
+                  <input type="range" min="15" max="120" step="1" value={hrv} onChange={(e) => setHrv(parseInt(e.target.value))} className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-[#10b981]" />
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs mb-2">
+                    <span className="text-slate-400">Consecutive Shifts</span>
+                    <span className="font-mono text-purple-400 bg-purple-400/10 px-2 py-0.5 rounded">{consecutiveShifts}</span>
+                  </div>
+                  <input type="range" min="1" max="14" step="1" value={consecutiveShifts} onChange={(e) => setConsecutiveShifts(parseInt(e.target.value))} className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-purple-500" />
+                </div>
+              </div>
+
+              <div className="mt-8 pt-6 border-t border-slate-800 space-y-4">
+                <div className="flex justify-between items-end">
+                  <span className="text-xs text-slate-400 uppercase tracking-wider">Predicted Risk</span>
+                  <span className={`text-xl font-mono font-bold ${
+                    simulatedRisk === 'Critical' ? 'text-[#ef4444]' :
+                    simulatedRisk === 'High' ? 'text-orange-400' :
+                    simulatedRisk === 'Moderate' ? 'text-amber-400' : 'text-[#10b981]'
+                  } drop-shadow-[0_0_8px_rgba(currentColor,0.5)]`}>{simulatedRisk.toUpperCase()}</span>
                 </div>
                 
-                <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-slate-400">HRV (ms)</span>
-                    <span className="text-white">{hrv} ms</span>
+                <div className="space-y-1">
+                  <div className="flex justify-between items-end">
+                    <span className="text-xs text-slate-400 uppercase tracking-wider">Model Confidence</span>
+                    <span className="font-mono text-sm text-white">{confidence.toFixed(1)}% <span className="text-slate-500">± 3.2%</span></span>
                   </div>
-                  <input type="range" min="15" max="80" step="1" value={hrv} onChange={(e) => setHrv(parseInt(e.target.value))} className="w-full accent-blue-500" />
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-slate-400">Consecutive Shifts</span>
-                    <span className="text-white">{consecutiveShifts}</span>
-                  </div>
-                  <input type="range" min="1" max="14" step="1" value={consecutiveShifts} onChange={(e) => setConsecutiveShifts(parseInt(e.target.value))} className="w-full accent-blue-500" />
-                </div>
-
-                <div className="pt-4 border-t border-slate-700/50">
-                  <div className="flex justify-between items-end mb-2">
-                    <span className="text-sm text-slate-400">Predicted Risk</span>
-                    <span className={`text-lg font-bold ${
-                      simulatedRisk === 'Critical' ? 'text-red-400' :
-                      simulatedRisk === 'High' ? 'text-orange-400' :
-                      simulatedRisk === 'Moderate' ? 'text-amber-400' : 'text-emerald-400'
-                    }`}>{simulatedRisk}</span>
-                  </div>
-                  
-                  <div className="flex justify-between items-end mb-1">
-                    <span className="text-sm text-slate-400">Model Confidence</span>
-                    <span className={`text-xl font-bold ${theme.color} transition-colors`}>{confidence.toFixed(1)}%</span>
-                  </div>
-                  
-                  <div className="h-2 w-full bg-slate-700 rounded-full overflow-hidden">
-                    <div className={`h-full ${theme.bg} transition-all duration-300 ease-out`} style={{ width: `${confidence}%` }}></div>
-                  </div>
-                  
-                  <div className="mt-3 flex justify-end">
-                    <span className={`text-[10px] px-2 py-1 rounded-full bg-slate-900 border ${theme.border} ${theme.color} uppercase tracking-wider font-semibold transition-colors`}>
-                      {theme.badge}
-                    </span>
+                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                    <div className={`h-full transition-all duration-500 ease-out ${confidence < 60 ? 'bg-[#ef4444]' : 'bg-[#06b6d4]'}`} style={{ width: `${confidence}%` }}></div>
                   </div>
                 </div>
 
-                {/* XAI Preview */}
-                <div className="bg-slate-900/50 rounded-lg p-3 border border-slate-800">
-                  <span className="text-[10px] text-slate-500 uppercase font-semibold mb-2 block">Feature Attribution (SHAP)</span>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs">
+                {(confidence < 60 || simulatedRisk === 'High' || simulatedRisk === 'Critical') && (
+                  <div className="mt-4 p-2 bg-[#ef4444]/10 border border-[#ef4444]/30 rounded flex items-center gap-2 animate-pulse">
+                    <AlertTriangle className="h-4 w-4 text-[#ef4444]" />
+                    <span className="text-[10px] font-mono text-[#ef4444]">⚠️ HUMAN-IN-THE-LOOP REQUIRED</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-8 pt-6 border-t border-slate-800">
+                <span className="text-[10px] text-slate-500 font-mono mb-3 block">SHAP FEATURE ATTRIBUTION</span>
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-[10px] font-mono mb-1">
                       <span className="text-slate-400">Sleep/Duty Ratio</span>
-                      <span className="text-emerald-400">+34%</span>
+                      <span className="text-[#ef4444]">+34%</span>
                     </div>
-                    <div className="flex justify-between text-xs">
+                    <div className="h-1 w-full bg-slate-800 rounded"><div className="h-full bg-[#ef4444]" style={{width: '34%'}}></div></div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[10px] font-mono mb-1">
                       <span className="text-slate-400">HRV Anomaly</span>
-                      <span className="text-emerald-400">+28%</span>
+                      <span className="text-amber-400">+21%</span>
                     </div>
+                    <div className="h-1 w-full bg-slate-800 rounded"><div className="h-full bg-amber-400" style={{width: '21%'}}></div></div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[10px] font-mono mb-1">
+                      <span className="text-slate-400">Shift Mitigation</span>
+                      <span className="text-[#10b981]">-12%</span>
+                    </div>
+                    <div className="h-1 w-full bg-slate-800 rounded flex justify-end"><div className="h-full bg-[#10b981]" style={{width: '12%'}}></div></div>
                   </div>
                 </div>
-
               </div>
-            </div>
 
-            {/* COMPONENT 4: Stress Test Simulator */}
-            <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-5">
-              <h2 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-                <Activity className="h-4 w-4" /> Edge Case Simulator
-              </h2>
-              <div className="space-y-2">
-                <button 
-                  onClick={() => setStressState('Normal')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs border transition-colors ${stressState === 'Normal' ? 'bg-blue-500/20 border-blue-500/50 text-blue-300' : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'}`}
-                >
-                  Ideal Conditions (Standard Input)
+              <div className="mt-8 grid grid-cols-2 gap-3">
+                <button onClick={handleReset} className="flex items-center justify-center gap-2 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-300 rounded border border-slate-700 transition-colors">
+                  <RotateCcw className="h-3 w-3" /> Reset Baseline
                 </button>
-                <button 
-                  onClick={() => setStressState('Noisy')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs border transition-colors ${stressState === 'Noisy' ? 'bg-amber-500/20 border-amber-500/50 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Activity className="h-3 w-3" /> Simulate Missing Telemetry (Noisy)
-                  </div>
-                </button>
-                <button 
-                  onClick={() => setStressState('Out of Distribution')}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs border transition-colors ${stressState === 'Out of Distribution' ? 'bg-red-500/20 border-red-500/50 text-red-300' : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-3 w-3" /> Out-of-Distribution Input
-                  </div>
+                <button className="flex items-center justify-center gap-2 py-2 bg-[#06b6d4]/10 hover:bg-[#06b6d4]/20 text-xs font-mono text-[#06b6d4] rounded border border-[#06b6d4]/30 transition-colors">
+                  <Play className="h-3 w-3" /> Run Sim
                 </button>
               </div>
-              {stressState !== 'Normal' && (
-                <div className="mt-3 text-[10px] text-amber-400 bg-amber-400/10 p-2 rounded border border-amber-400/20 leading-relaxed">
-                  <strong>Fallback Triggered:</strong> Model confidence degraded. System automatically falling back to heuristic safety thresholds to prevent false negatives.
-                </div>
-              )}
             </div>
           </div>
 
-          {/* COMPONENT 3: Interactive Confusion Matrix & Benchmarks */}
-          <div className="lg:col-span-2 space-y-4">
-            {/* Tabs */}
-            <div className="flex gap-2 border-b border-slate-700">
-              <button onClick={() => setActiveTab('matrix')} className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 ${activeTab === 'matrix' ? 'border-emerald-400 text-emerald-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>Confusion Matrix</button>
-              <button onClick={() => setActiveTab('roc')} className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 ${activeTab === 'roc' ? 'border-emerald-400 text-emerald-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>ROC-AUC Curves</button>
-              <button onClick={() => setActiveTab('benchmarks')} className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 ${activeTab === 'benchmarks' ? 'border-emerald-400 text-emerald-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>Benchmark Grid</button>
+          <div className="xl:col-span-2 space-y-6">
+            <div className="flex flex-wrap gap-2 p-1 bg-[#111a2e] rounded-lg border border-slate-800">
+              <button onClick={() => setActiveTab('matrix')} className={`flex items-center gap-2 px-4 py-2 text-xs font-mono rounded transition-colors ${activeTab === 'matrix' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+                <Layers className="h-3.5 w-3.5" /> Confusion Matrix
+              </button>
+              <button onClick={() => setActiveTab('roc')} className={`flex items-center gap-2 px-4 py-2 text-xs font-mono rounded transition-colors ${activeTab === 'roc' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+                <TrendingUp className="h-3.5 w-3.5" /> ROC-AUC Curve
+              </button>
+              <button onClick={() => setActiveTab('tuner')} className={`flex items-center gap-2 px-4 py-2 text-xs font-mono rounded transition-colors ${activeTab === 'tuner' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+                <Activity className="h-3.5 w-3.5" /> Threshold Tuner
+              </button>
+              <button onClick={() => setActiveTab('benchmarks')} className={`flex items-center gap-2 px-4 py-2 text-xs font-mono rounded transition-colors ${activeTab === 'benchmarks' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+                <BarChart2 className="h-3.5 w-3.5" /> Benchmark Grid
+              </button>
             </div>
 
-            <div className="bg-slate-800/30 border border-slate-700/50 rounded-xl p-6 min-h-[400px] flex flex-col">
-              {activeTab === 'matrix' && (
-                <div className="flex-1 flex flex-col items-center justify-center">
-                  <h3 className="text-slate-300 font-semibold mb-6">Burnout Classifier - Normalized Confusion Matrix</h3>
-                  <div className="grid grid-cols-2 gap-2 max-w-sm w-full">
-                    <div className="aspect-square bg-emerald-900/40 border border-emerald-500/30 rounded flex flex-col items-center justify-center p-4 relative group cursor-pointer hover:bg-emerald-800/50 transition">
-                      <span className="text-3xl font-bold text-emerald-400">92%</span>
-                      <span className="text-xs text-slate-400 mt-1">True Negative</span>
-                      <div className="absolute inset-0 bg-slate-900/90 items-center justify-center p-2 text-center text-xs text-emerald-300 opacity-0 group-hover:opacity-100 transition-opacity flex rounded">Properly identified rested personnel</div>
+            <div className="bg-[#111a2e] border border-slate-800 rounded-xl p-6 min-h-[500px] flex flex-col relative overflow-hidden">
+              {(activeTab === 'matrix' || activeTab === 'tuner') && (
+                <div className="flex-1 flex flex-col items-center z-10 w-full max-w-2xl mx-auto">
+                  <div className="w-full flex justify-between items-center mb-8">
+                    <h3 className="text-sm font-mono text-slate-300">Normalized Confusion Matrix</h3>
+                    {activeTab === 'tuner' && (
+                      <div className="flex items-center gap-3 bg-slate-900 px-3 py-1.5 rounded border border-slate-700">
+                        <span className="text-[10px] text-slate-400 uppercase">Decision Threshold:</span>
+                        <span className="font-mono text-[#06b6d4] font-bold text-sm">{threshold.toFixed(2)}</span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="relative w-full aspect-square max-w-[450px]">
+                    <div className="absolute -left-12 top-1/2 -translate-y-1/2 -rotate-90 text-[11px] font-mono text-slate-500 uppercase tracking-widest whitespace-nowrap">
+                      Actual Ground Truth
                     </div>
-                    <div className="aspect-square bg-red-900/20 border border-red-500/20 rounded flex flex-col items-center justify-center p-4 relative group cursor-pointer hover:bg-red-900/40 transition">
-                      <span className="text-3xl font-bold text-red-400">8%</span>
-                      <span className="text-xs text-slate-400 mt-1">False Positive</span>
-                      <div className="absolute inset-0 bg-slate-900/90 items-center justify-center p-2 text-center text-xs text-amber-300 opacity-0 group-hover:opacity-100 transition-opacity flex rounded">False alarm (Flagged for review)</div>
+                    <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-[11px] font-mono text-slate-500 uppercase tracking-widest whitespace-nowrap">
+                      Predicted Outcome
                     </div>
-                    <div className="aspect-square bg-red-900/20 border border-red-500/20 rounded flex flex-col items-center justify-center p-4 relative group cursor-pointer hover:bg-red-900/40 transition">
-                      <span className="text-3xl font-bold text-red-400">4%</span>
-                      <span className="text-xs text-slate-400 mt-1">False Negative</span>
-                      <div className="absolute inset-0 bg-slate-900/90 items-center justify-center p-2 text-center text-xs text-red-300 opacity-0 group-hover:opacity-100 transition-opacity flex rounded">Missed critical burnout (Dangerous)</div>
-                    </div>
-                    <div className="aspect-square bg-emerald-900/50 border border-emerald-500/40 rounded flex flex-col items-center justify-center p-4 relative group cursor-pointer hover:bg-emerald-800/60 transition">
-                      <span className="text-3xl font-bold text-emerald-400">96%</span>
-                      <span className="text-xs text-slate-400 mt-1">True Positive</span>
-                      <div className="absolute inset-0 bg-slate-900/90 items-center justify-center p-2 text-center text-xs text-emerald-300 opacity-0 group-hover:opacity-100 transition-opacity flex rounded">Successfully caught critical burnout</div>
+                    
+                    <div className="grid grid-cols-2 grid-rows-2 gap-3 h-full w-full">
+                      <div className="bg-[#10b981]/10 border border-[#10b981]/30 rounded-lg p-4 flex flex-col justify-center items-center relative group overflow-hidden transition-all hover:bg-[#10b981]/20 shadow-[inset_0_0_20px_rgba(16,185,129,0.05)]">
+                        <span className="font-mono text-3xl font-bold text-[#10b981] drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]">{tnPercent}%</span>
+                        <span className="text-[10px] text-slate-400 font-mono mt-1">True Negative</span>
+                        <span className="text-[10px] text-slate-500 mt-2">n = {tnCount.toLocaleString()}</span>
+                      </div>
+                      
+                      <div className="bg-[#ef4444]/5 border border-[#ef4444]/20 rounded-lg p-4 flex flex-col justify-center items-center relative transition-all hover:bg-[#ef4444]/10">
+                        <span className="font-mono text-3xl font-bold text-[#ef4444] opacity-80">{fpPercent}%</span>
+                        <span className="text-[10px] text-slate-400 font-mono mt-1">False Positive</span>
+                        <span className="text-[10px] text-slate-500 mt-2">n = {fpCount.toLocaleString()}</span>
+                      </div>
+                      
+                      <div className="bg-[#ef4444]/10 border border-[#ef4444]/40 rounded-lg p-4 flex flex-col justify-center items-center relative transition-all shadow-[inset_0_0_20px_rgba(239,68,68,0.1)]">
+                        <span className="font-mono text-3xl font-bold text-[#ef4444] drop-shadow-[0_0_8px_rgba(239,68,68,0.5)]">{fnPercent}%</span>
+                        <span className="text-[10px] text-slate-400 font-mono mt-1">False Negative</span>
+                        <span className="text-[10px] text-[#ef4444]/70 mt-2 font-bold">n = {fnCount.toLocaleString()}</span>
+                        <div className="absolute top-2 right-2"><AlertTriangle className="h-3 w-3 text-[#ef4444]" /></div>
+                      </div>
+                      
+                      <div className="bg-[#10b981]/20 border border-[#10b981]/50 rounded-lg p-4 flex flex-col justify-center items-center relative transition-all hover:bg-[#10b981]/30 shadow-[inset_0_0_20px_rgba(16,185,129,0.2)]">
+                        <span className="font-mono text-3xl font-bold text-[#10b981] drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]">{tpPercent}%</span>
+                        <span className="text-[10px] text-slate-400 font-mono mt-1">True Positive</span>
+                        <span className="text-[10px] text-[#10b981]/70 mt-2 font-bold">n = {tpCount.toLocaleString()}</span>
+                        <div className="absolute top-2 right-2"><CheckCircle2 className="h-3 w-3 text-[#10b981]" /></div>
+                      </div>
                     </div>
                   </div>
+
+                  {activeTab === 'tuner' && (
+                    <div className="w-full max-w-[450px] mt-10 p-4 bg-slate-900 border border-slate-800 rounded-lg">
+                      <div className="flex justify-between text-[10px] text-slate-400 font-mono mb-3">
+                        <span>Favor Recall (Catch more risks)</span>
+                        <span>Favor Precision (Fewer false alarms)</span>
+                      </div>
+                      <input 
+                        type="range" min="0.1" max="0.9" step="0.05" value={threshold} 
+                        onChange={(e) => setThreshold(parseFloat(e.target.value))} 
+                        className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-[#06b6d4]" 
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
               {activeTab === 'roc' && (
-                <div className="flex-1 w-full flex flex-col">
-                  <h3 className="text-slate-300 font-semibold mb-4 text-center">Receiver Operating Characteristic (ROC-AUC = 0.95)</h3>
-                  <div className="flex-1 w-full min-h-[300px]">
+                <div className="flex-1 w-full flex flex-col z-10">
+                  <h3 className="text-sm font-mono text-slate-300 text-center mb-6">Receiver Operating Characteristic (AUC = 0.96)</h3>
+                  <div className="flex-1 w-full min-h-[350px]">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={rocData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                      <AreaChart data={rocData} margin={{ top: 10, right: 30, left: 0, bottom: 20 }}>
                         <defs>
                           <linearGradient id="colorTpr" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#34d399" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#34d399" stopOpacity={0}/>
+                            <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.4}/>
+                            <stop offset="95%" stopColor="#06b6d4" stopOpacity={0}/>
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
-                        <XAxis dataKey="fpr" stroke="#94a3b8" fontSize={12} tickFormatter={(val) => val.toFixed(1)} label={{ value: 'False Positive Rate', position: 'insideBottom', offset: -5, fill: '#94a3b8', fontSize: 12 }} />
-                        <YAxis stroke="#94a3b8" fontSize={12} label={{ value: 'True Positive Rate', angle: -90, position: 'insideLeft', fill: '#94a3b8', fontSize: 12 }} />
-                        <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#fff' }} />
-                        <Area type="monotone" dataKey="tpr" stroke="#34d399" strokeWidth={3} fillOpacity={1} fill="url(#colorTpr)" name="Calibrated LightGBM" />
-                        <Line type="monotone" dataKey="fpr" stroke="#f43f5e" strokeDasharray="5 5" name="Random Guessing" />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                        <XAxis dataKey="fpr" stroke="#64748b" fontSize={11} tickFormatter={(val) => val.toFixed(1)} label={{ value: 'False Positive Rate', position: 'bottom', fill: '#64748b', fontSize: 11 }} />
+                        <YAxis stroke="#64748b" fontSize={11} label={{ value: 'True Positive Rate', angle: -90, position: 'insideLeft', fill: '#64748b', fontSize: 11 }} />
+                        <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#fff', fontFamily: 'monospace' }} />
+                        <Area type="monotone" dataKey="tpr" stroke="#06b6d4" strokeWidth={3} fillOpacity={1} fill="url(#colorTpr)" name="Calibrated Model" />
+                        <Line type="monotone" dataKey="fpr" stroke="#334155" strokeDasharray="5 5" name="Random Guess" />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
@@ -302,41 +371,41 @@ export default function ModelAnalyticsHub() {
               )}
 
               {activeTab === 'benchmarks' && (
-                <div className="flex-1 flex flex-col">
-                  <h3 className="text-slate-300 font-semibold mb-6">Model Architecture Comparison</h3>
-                  <div className="overflow-x-auto rounded-lg border border-slate-700/50">
-                    <table className="w-full text-sm text-left text-slate-300">
-                      <thead className="text-xs uppercase bg-slate-800/80 text-slate-400">
+                <div className="flex-1 flex flex-col z-10">
+                  <h3 className="text-sm font-mono text-slate-300 mb-6">Model Architecture Matrix</h3>
+                  <div className="overflow-x-auto rounded border border-slate-800">
+                    <table className="w-full text-left font-sans">
+                      <thead className="bg-slate-900 text-slate-400 text-[10px] uppercase tracking-wider font-mono">
                         <tr>
-                          <th className="px-4 py-3 rounded-tl-lg">Model Type</th>
-                          <th className="px-4 py-3">R² Score (Stress)</th>
-                          <th className="px-4 py-3">ROC-AUC (Risk)</th>
-                          <th className="px-4 py-3">Inference Time</th>
-                          <th className="px-4 py-3 rounded-tr-lg">Verdict</th>
+                          <th className="px-4 py-3">Architecture</th>
+                          <th className="px-4 py-3">R² (Stress)</th>
+                          <th className="px-4 py-3">ROC-AUC</th>
+                          <th className="px-4 py-3">Latency</th>
+                          <th className="px-4 py-3">Status</th>
                         </tr>
                       </thead>
-                      <tbody>
-                        <tr className="border-b border-slate-700/50 bg-slate-900/50">
-                          <td className="px-4 py-3 font-medium">Standard Logistic Regression</td>
-                          <td className="px-4 py-3 text-slate-400">0.71</td>
-                          <td className="px-4 py-3 text-slate-400">0.82</td>
-                          <td className="px-4 py-3">15 ms</td>
-                          <td className="px-4 py-3"><span className="text-slate-500">Underfits complex biometrics</span></td>
+                      <tbody className="text-sm text-slate-300">
+                        <tr className="border-b border-slate-800 bg-slate-900/50">
+                          <td className="px-4 py-3">Baseline Logistic</td>
+                          <td className="px-4 py-3 font-mono">0.71</td>
+                          <td className="px-4 py-3 font-mono">0.82</td>
+                          <td className="px-4 py-3 font-mono text-slate-400">15 ms</td>
+                          <td className="px-4 py-3 text-xs text-slate-500">Underfits</td>
                         </tr>
-                        <tr className="border-b border-slate-700/50 bg-slate-800/30">
-                          <td className="px-4 py-3 font-medium">Deep Neural Net (3 Layer)</td>
-                          <td className="px-4 py-3 text-slate-400">0.83</td>
-                          <td className="px-4 py-3 text-slate-400">0.89</td>
-                          <td className="px-4 py-3 text-amber-400">450 ms</td>
-                          <td className="px-4 py-3"><span className="text-amber-500">Too slow for real-time edge</span></td>
+                        <tr className="border-b border-slate-800">
+                          <td className="px-4 py-3">Deep Neural Net</td>
+                          <td className="px-4 py-3 font-mono">0.83</td>
+                          <td className="px-4 py-3 font-mono">0.89</td>
+                          <td className="px-4 py-3 font-mono text-amber-400">450 ms</td>
+                          <td className="px-4 py-3 text-xs text-amber-500">Too Slow</td>
                         </tr>
-                        <tr className="bg-emerald-900/20 font-medium">
-                          <td className="px-4 py-3 text-emerald-300">SANKALP Hybrid Ensemble</td>
-                          <td className="px-4 py-3 text-emerald-400 font-bold">0.87</td>
-                          <td className="px-4 py-3 text-emerald-400 font-bold">0.95</td>
-                          <td className="px-4 py-3 text-emerald-400">124 ms</td>
+                        <tr className="bg-[#10b981]/10">
+                          <td className="px-4 py-3 font-semibold text-[#10b981]">SANKALP Ensemble</td>
+                          <td className="px-4 py-3 font-mono font-bold text-[#10b981]">0.87</td>
+                          <td className="px-4 py-3 font-mono font-bold text-[#10b981]">0.95</td>
+                          <td className="px-4 py-3 font-mono text-[#06b6d4]">124 ms</td>
                           <td className="px-4 py-3">
-                            <span className="px-2 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-[10px] uppercase tracking-wider">Production Choice</span>
+                            <span className="px-2 py-1 bg-[#10b981]/20 text-[#10b981] rounded text-[10px] font-mono tracking-widest border border-[#10b981]/30">ACTIVE</span>
                           </td>
                         </tr>
                       </tbody>
