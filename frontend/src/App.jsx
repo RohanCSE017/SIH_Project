@@ -10,6 +10,7 @@ import {
   PolarAngleAxis, PolarRadiusAxis, Radar, XAxis, YAxis, 
   CartesianGrid, Tooltip, ResponsiveContainer 
 } from 'recharts';
+import ModelAnalyticsHub from './pages/ModelAnalyticsHub';
 
 // --- MOCK DATABASE SEED (50+ Personnel dynamic generation) ---
 const UNITS = ['104 Bn CRPF', '78 Bn BSF', '42 Bn CISF', '12 Bn State Special Task Force'];
@@ -1208,100 +1209,7 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* 4. ML ADMIN / DEBUG DASHBOARD                             */}
         {/* ========================================================= */}
         {activePortal === 'admin' && (currentUser.role === 'developer' || currentUser.role === 'managing_agent') && (
-          <div className="space-y-6">
-            <div className="bg-gradient-to-r from-slate-900 via-blue-950/30 to-slate-900 border border-blue-900/40 rounded-xl p-5">
-              <div className="flex items-center gap-3">
-                <div className="p-3 bg-blue-950 border border-blue-800 rounded-lg text-blue-400">
-                  <Database className="h-6 w-6" />
-                </div>
-                <div>
-                  <h2 className="text-base font-semibold text-slate-100">System Admin & ML Benchmarks</h2>
-                  <p className="text-xs text-slate-400">Live telemetry accuracy, confidence scores, and inference tracking.</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {/* XGBoost Metrics */}
-              <div className="bg-slate-900 p-5 rounded-xl border border-slate-800 flex flex-col justify-between shadow-lg">
-                <div className="flex items-center gap-2 mb-4">
-                  <Activity className="h-4 w-4 text-emerald-400" />
-                  <span className="text-sm font-semibold text-slate-200">Stress Regressor</span>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Model</span> <span className="font-mono text-slate-200">XGBoost v1.2</span></div>
-                  <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Test RMSE</span> <span className="font-mono text-emerald-400 font-bold">4.12</span></div>
-                  <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Test MAE</span> <span className="font-mono text-emerald-400 font-bold">3.05</span></div>
-                  <div className="flex justify-between items-center text-sm pt-2 border-t border-slate-800"><span className="text-slate-400">R² Score</span> <span className="font-mono text-emerald-400 font-bold">0.91</span></div>
-                </div>
-              </div>
-              
-              {/* LightGBM Metrics */}
-              <div className="bg-slate-900 p-5 rounded-xl border border-slate-800 flex flex-col justify-between shadow-lg">
-                <div className="flex items-center gap-2 mb-4">
-                  <Shield className="h-4 w-4 text-blue-400" />
-                  <span className="text-sm font-semibold text-slate-200">Risk Classifier</span>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Model</span> <span className="font-mono text-slate-200">LightGBM CV</span></div>
-                  <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Accuracy</span> <span className="font-mono text-blue-400 font-bold">95.8%</span></div>
-                  <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Macro F1</span> <span className="font-mono text-blue-400 font-bold">0.94</span></div>
-                  <div className="flex justify-between items-center text-sm pt-2 border-t border-slate-800"><span className="text-slate-400">ROC-AUC</span> <span className="font-mono text-blue-400 font-bold">0.96</span></div>
-                </div>
-              </div>
-
-              {/* Confidence System */}
-              <div className="bg-slate-900 p-5 rounded-xl border border-slate-800 flex flex-col justify-between shadow-lg col-span-1 lg:col-span-2 relative overflow-hidden">
-                <div className="absolute top-0 right-0 p-4 opacity-10">
-                  <Database className="h-24 w-24 text-blue-400" />
-                </div>
-                <div className="relative z-10">
-                  <div className="flex items-center gap-2 mb-4">
-                    <Sparkles className="h-4 w-4 text-orange-400" />
-                    <span className="text-sm font-semibold text-slate-200">System Confidence & Health</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-6 mt-4">
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase tracking-wider block mb-1">Avg Dynamic Confidence</span>
-                      <span className="text-4xl font-bold text-white">{metrics.avgConfidence}%</span>
-                      <p className="text-xs text-emerald-400 mt-2">↑ High confidence threshold met</p>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Inference Latency</span> <span className="font-mono text-emerald-400">12ms</span></div>
-                      <div className="flex justify-between items-center text-sm"><span className="text-slate-400">Active Sensors</span> <span className="font-mono text-emerald-400">{metrics.total} Nodes</span></div>
-                      <div className="flex justify-between items-center text-sm pt-2"><span className="text-slate-400">API Status</span> <span className="bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded text-[10px]">Online</span></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Live Inference Logs */}
-            <div className="bg-slate-900 p-5 rounded-xl border border-slate-800 shadow-lg">
-              <div className="flex items-center justify-between mb-4">
-                <h4 className="text-sm font-medium text-slate-200 flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-blue-400 animate-pulse" /> Live Inference Stream
-                </h4>
-                <span className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-950/50 px-2 py-1 rounded border border-emerald-900">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Streaming
-                </span>
-              </div>
-              
-              <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 h-64 overflow-y-auto font-mono text-xs space-y-2">
-                {liveLogs.map(log => (
-                  <div key={log.id} className="flex flex-wrap items-center gap-3 py-1.5 border-b border-slate-800/50 last:border-0 animate-fade-in">
-                    <span className="text-slate-500 w-24">[{new Date(log.time).toLocaleTimeString()}]</span>
-                    <span className={`w-12 font-bold ${log.method === 'POST' ? 'text-blue-400' : 'text-emerald-400'}`}>{log.method}</span>
-                    <span className="text-slate-300 flex-1 min-w-[200px]">{log.endpoint}</span>
-                    <span className="text-slate-400">Status <span className="text-emerald-400">{log.status}</span></span>
-                    <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-700">
-                      Conf: <span className="font-semibold text-white">{log.confidence}%</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          <ModelAnalyticsHub />
         )}
 
       </main>
