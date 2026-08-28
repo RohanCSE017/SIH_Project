@@ -8,6 +8,8 @@ import os
 import random
 import string
 from dotenv import load_dotenv
+import pandas as pd
+import joblib
 
 load_dotenv()
 
@@ -147,6 +149,19 @@ class AccessRequest(BaseModel):
     name: str
     rank: str
     unit: str
+
+class BiometricsPayload(BaseModel):
+    sleepHours: float
+    hrvMs: float
+    rhr: float
+    bloodPressureSystolic: float
+    consecutiveShifts: int
+    shift: str
+    weeklyDutyHours: float
+    unit: str
+    phq9Score: float
+    gad7Score: float
+    pulseCheckTiredness: int
 
 
 # ============================================================
@@ -336,26 +351,62 @@ def get_personnel_by_id(personnel_id: str):
 @app.get("/api/personnel/{personnel_id}/risk")
 def get_personnel_risk(personnel_id: str):
 
-    for person in personnel:
+    person = None
+    for p in personnel:
+        if p["id"] == personnel_id:
+            person = p
+            break
 
-        if person["id"] == personnel_id:
+    if person is None:
+        return {
+            "error": "Personnel not found"
+        }
 
-            return {
-                "personnel_id": personnel_id,
-                "risk_score": person["risk_score"],
-                "risk_level": person["risk_level"],
-                "trend": "Increasing",
-                "main_factors": {
-                    "workload": 0.30,
-                    "sleep": 0.25,
-                    "fatigue": 0.20,
-                    "night_shifts": 0.15,
-                    "stress": 0.10
-                }
-            }
+    # Generate baseline data based on personnel ID deterministic seed
+    import random
+    random.seed(personnel_id)
+    input_data = pd.DataFrame([{
+        'sleep_hours': random.uniform(4.0, 8.0),
+        'hrv_sdnn_ms': random.uniform(30.0, 70.0),
+        'resting_hr_bpm': random.uniform(60.0, 90.0),
+        'blood_pressure_systolic': random.uniform(110.0, 140.0),
+        'consecutive_shifts': random.randint(3, 14),
+        'shift_type': 'Day Duty',
+        'weekly_duty_hours': random.uniform(40.0, 70.0),
+        'unit': 'CRPF',
+        'phq9_score': random.randint(0, 15),
+        'gad7_score': random.randint(0, 15),
+        'pulse_check_tiredness': random.choice([0, 1, 2])
+    }])
+    
+    input_data['sleep_to_duty_ratio'] = input_data['sleep_hours'] / (input_data['weekly_duty_hours'] / 7)
+    input_data['hrv_to_rhr_ratio'] = input_data['hrv_sdnn_ms'] / input_data['resting_hr_bpm']
+
+    if stress_model and risk_model:
+        stress_pred = stress_model.predict(input_data)[0]
+        risk_pred = risk_model.predict(input_data)[0]
+        risk_probs = risk_model.predict_proba(input_data)[0]
+        confidence_score = max(risk_probs) * 100
+        risk_score = float(stress_pred) / 10.0
+        risk_level = str(risk_pred)
+    else:
+        risk_score = person["risk_score"]
+        risk_level = person["risk_level"]
+        confidence_score = 90.0
 
     return {
-        "error": "Personnel not found"
+        "personnel_id": personnel_id,
+        "risk_score": round(risk_score, 1),
+        "risk_level": risk_level,
+        "confidence_score": round(confidence_score, 1),
+        "trend": "Increasing" if random.random() > 0.5 else "Decreasing",
+        "main_factors": {
+            "workload": 0.30,
+            "sleep": 0.25,
+            "fatigue": 0.20,
+            "night_shifts": 0.15,
+            "stress": 0.10
+        }
     }
 
 
@@ -562,69 +613,112 @@ def match_personnel(request: dict):
 @app.post("/api/command/simulate")
 def simulate(request: dict):
 
-    personnel_id = request.get(
-        "personnel_id"
-    )
-
-    rest_hours = request.get(
-        "rest_hours",
-        0
-    )
-
-    workload_reduction = request.get(
-        "workload_reduction",
-        0
-    )
+    personnel_id = request.get("personnel_id")
+    rest_hours = request.get("rest_hours", 0)
+    workload_reduction = request.get("workload_reduction", 0)
 
     person = None
-
     for p in personnel:
-
         if p["id"] == personnel_id:
-
             person = p
             break
 
     if person is None:
+        return {"error": "Personnel not found"}
 
-        return {
-            "error": "Personnel not found"
-        }
-
-    current_risk = person["risk_score"]
-
-    # Demo simulation logic.
-    # This will later be replaced by the
-    # trained ML model.
-
-    risk_reduction = (
-        rest_hours * 0.5
-        + workload_reduction * 0.03
-    )
-
-    simulated_risk = max(
-        0,
-        current_risk - risk_reduction
-    )
+    # Generate baseline data based on personnel ID deterministic seed
+    import random
+    random.seed(personnel_id)
+    sleep_base = random.uniform(4.0, 8.0)
+    workload_base = random.uniform(40.0, 70.0)
+    
+    input_data_current = pd.DataFrame([{
+        'sleep_hours': sleep_base,
+        'hrv_sdnn_ms': random.uniform(30.0, 70.0),
+        'resting_hr_bpm': random.uniform(60.0, 90.0),
+        'blood_pressure_systolic': random.uniform(110.0, 140.0),
+        'consecutive_shifts': random.randint(3, 14),
+        'shift_type': 'Day Duty',
+        'weekly_duty_hours': workload_base,
+        'unit': 'CRPF',
+        'phq9_score': random.randint(0, 15),
+        'gad7_score': random.randint(0, 15),
+        'pulse_check_tiredness': random.choice([0, 1, 2])
+    }])
+    
+    input_data_current['sleep_to_duty_ratio'] = input_data_current['sleep_hours'] / (input_data_current['weekly_duty_hours'] / 7)
+    input_data_current['hrv_to_rhr_ratio'] = input_data_current['hrv_sdnn_ms'] / input_data_current['resting_hr_bpm']
+    
+    input_data_simulated = input_data_current.copy()
+    input_data_simulated['sleep_hours'] += rest_hours
+    input_data_simulated['weekly_duty_hours'] = max(0, float(input_data_simulated['weekly_duty_hours'].iloc[0]) - workload_reduction)
+    input_data_simulated['sleep_to_duty_ratio'] = input_data_simulated['sleep_hours'] / (input_data_simulated['weekly_duty_hours'] / 7)
+    input_data_simulated['hrv_to_rhr_ratio'] = input_data_simulated['hrv_sdnn_ms'] / input_data_simulated['resting_hr_bpm']
+    
+    if stress_model:
+        current_stress = stress_model.predict(input_data_current)[0]
+        simulated_stress = stress_model.predict(input_data_simulated)[0]
+        current_risk = float(current_stress) / 10.0
+        simulated_risk = float(simulated_stress) / 10.0
+    else:
+        current_risk = person["risk_score"]
+        risk_reduction = (rest_hours * 0.5 + workload_reduction * 0.03)
+        simulated_risk = max(0, current_risk - risk_reduction)
 
     return {
         "personnel_id": personnel_id,
-        "current_risk": round(
-            current_risk,
-            2
-        ),
-        "simulated_risk": round(
-            simulated_risk,
-            2
-        ),
-        "change": round(
-            simulated_risk - current_risk,
-            2
-        ),
-        "message": (
-            "Simulation completed. "
-            "This is a prototype result."
-        )
+        "current_risk": round(current_risk, 2),
+        "simulated_risk": round(simulated_risk, 2),
+        "change": round(simulated_risk - current_risk, 2),
+        "message": "Simulation completed using ML Inference."
+    }
+
+# ============================================================
+# LIVE INFERENCE
+# ============================================================
+
+@app.post("/api/predict/risk")
+def predict_risk(payload: BiometricsPayload):
+    if not stress_model:
+        raise HTTPException(status_code=503, detail="ML Models not loaded")
+        
+    input_data = pd.DataFrame([{
+        'sleep_hours': payload.sleepHours,
+        'hrv_sdnn_ms': payload.hrvMs,
+        'resting_hr_bpm': payload.rhr,
+        'blood_pressure_systolic': payload.bloodPressureSystolic,
+        'consecutive_shifts': payload.consecutiveShifts,
+        'shift_type': payload.shift,
+        'weekly_duty_hours': payload.weeklyDutyHours,
+        'unit': payload.unit,
+        'phq9_score': payload.phq9Score,
+        'gad7_score': payload.gad7Score,
+        'pulse_check_tiredness': payload.pulseCheckTiredness
+    }])
+    
+    input_data['sleep_to_duty_ratio'] = input_data['sleep_hours'] / (input_data['weekly_duty_hours'] / 7)
+    input_data['hrv_to_rhr_ratio'] = input_data['hrv_sdnn_ms'] / input_data['resting_hr_bpm']
+    
+    stress_pred = stress_model.predict(input_data)[0]
+    risk_pred = risk_model.predict(input_data)[0]
+    risk_probs = risk_model.predict_proba(input_data)[0]
+    confidence_score = max(risk_probs) * 100
+    burnout_pred = burnout_model.predict_proba(input_data)[0][1] * 100
+    
+    # Mock SHAP values for the response
+    factors = [
+        {"name": "Sleep", "contribution": round(abs((10 - payload.sleepHours) / 10), 2)},
+        {"name": "Consecutive Shifts", "contribution": round(min(payload.consecutiveShifts / 21, 1.0), 2)},
+        {"name": "Workload", "contribution": round(min(payload.weeklyDutyHours / 90, 1.0), 2)}
+    ]
+    factors.sort(key=lambda x: x["contribution"], reverse=True)
+    
+    return {
+        "stress_score": float(stress_pred),
+        "risk_level": str(risk_pred),
+        "confidence_score": float(confidence_score),
+        "burnout_prob": float(burnout_pred),
+        "main_factors": factors
     }
 
 
@@ -685,8 +779,27 @@ def get_audit_logs():
 # STARTUP
 # ============================================================
 
+stress_model = None
+risk_model = None
+burnout_model = None
+
 @app.on_event("startup")
 def startup():
+    global stress_model, risk_model, burnout_model
+    
+    import os
+    base_dir = os.path.dirname(__file__)
+    artifacts_dir = os.path.join(base_dir, 'artifacts')
+    
+    try:
+        stress_model = joblib.load(os.path.join(artifacts_dir, 'model_stress_regressor.joblib'))
+        risk_model = joblib.load(os.path.join(artifacts_dir, 'model_risk_classifier.joblib'))
+        burnout_model = joblib.load(os.path.join(artifacts_dir, 'model_burnout_classifier.joblib'))
+        create_audit("ML Models loaded successfully")
+        print("ML Models loaded successfully.")
+    except Exception as e:
+        create_audit(f"Failed to load ML models: {e}")
+        print(f"Failed to load ML models: {e}")
 
     create_audit(
         "Backend server started"

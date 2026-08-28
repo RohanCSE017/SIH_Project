@@ -9,3 +9,8 @@ scikit-learn
 pandas
 numpy
 python-dotenv
+xgboost
+lightgbm
+optuna
+shap
+joblib
