@@ -597,7 +597,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                   onClick={() => setActivePortal('admin')}
                   className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition ${activePortal === 'admin' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
                 >
-                  <Database className="h-3.5 w-3.5" /> AI Confidence Sandbox
+                  <Database className="h-3.5 w-3.5" /> Confidence Sandbox
                 </button>
             </>
           )}
