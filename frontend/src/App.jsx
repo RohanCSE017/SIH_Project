@@ -593,12 +593,12 @@ Report Generated: ${new Date().toLocaleString()}`;
               >
                 <Stethoscope className="h-3.5 w-3.5" /> Medical Portal
               </button>
-              <button 
-                onClick={() => setActivePortal('admin')}
-                className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition ${activePortal === 'admin' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
-              >
-                <Database className="h-3.5 w-3.5" /> ML Admin Panel
-              </button>
+                <button 
+                  onClick={() => setActivePortal('admin')}
+                  className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition ${activePortal === 'admin' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
+                >
+                  <Database className="h-3.5 w-3.5" /> AI Confidence Sandbox
+                </button>
             </>
           )}
 
@@ -629,6 +629,22 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* ========================================================= */}
         {activePortal === 'command' && (currentUser.role === 'developer' || currentUser.role === 'managing_agent') && (
           <div className="space-y-6">
+            {/* AI Highlight Banner */}
+            <div className="bg-gradient-to-r from-blue-900/40 to-emerald-900/40 border border-blue-500/30 rounded-xl p-4 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                  <Brain className="h-4 w-4 text-emerald-400" /> SIH Special Feature: Live AI Confidence Sandbox
+                </h3>
+                <p className="text-xs text-slate-400 mt-1">Test the SANKALP Hybrid Ensemble model dynamically with custom biometric inputs.</p>
+              </div>
+              <button 
+                onClick={() => setActivePortal('admin')}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg shadow-lg shadow-blue-900/50 transition-all"
+              >
+                Open Confidence Sandbox
+              </button>
+            </div>
+            
             {/* Top Stat Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between hover:scale-[1.02] hover:shadow-[0_0_15px_rgba(249,115,22,0.15)] transition-all duration-300">
