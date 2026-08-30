@@ -340,7 +340,8 @@ export default function App() {
         }
       }
       else {
-        aiResponse = "Your check-in is complete. Please refresh the page if you need to start a new session.";
+        aiResponse = "Jai Hind! How can I assist you further today?";
+        nextStep = 1;
       }
 
       // Apply the updates to personnelList if needed
@@ -1397,6 +1398,17 @@ Report Generated: ${new Date().toLocaleString()}`;
                     ))}
                   </div>
                 )}
+                {chatStep === 99 && (
+                  <div className="flex flex-wrap gap-1.5 pb-2">
+                    <button 
+                      type="button"
+                      onClick={() => handleSendMessage(null, "Hi")}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1 rounded-full text-[10px] transition border border-emerald-500 font-semibold text-left flex items-center gap-1"
+                    >
+                      <RefreshCw className="h-3 w-3" /> Start New Session
+                    </button>
+                  </div>
+                )}
 
                 <form onSubmit={e => handleSendMessage(e)} className="flex gap-1.5 pt-2 border-t border-slate-800">
                   <input 
@@ -1404,11 +1416,10 @@ Report Generated: ${new Date().toLocaleString()}`;
                     type="text" 
                     value={inputMessage}
                     onChange={e => setInputMessage(e.target.value)}
-                    placeholder={chatStep === 99 ? "Chat completed..." : "Type your response..."}
-                    disabled={chatStep === 99}
-                    className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 text-xs text-slate-200 focus:outline-none disabled:opacity-50"
+                    placeholder="Type your response..."
+                    className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 text-xs text-slate-200 focus:outline-none"
                   />
-                  <button type="submit" disabled={chatStep === 99} className="bg-orange-600 hover:bg-orange-500 text-white p-1.5 rounded disabled:opacity-50">
+                  <button type="submit" className="bg-orange-600 hover:bg-orange-500 text-white p-1.5 rounded">
                     <Send className="h-3.5 w-3.5" />
                   </button>
                 </form>
