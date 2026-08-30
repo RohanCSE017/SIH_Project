@@ -106,7 +106,7 @@ export default function App() {
   const [selectedRisk, setSelectedRisk] = useState('All');
   const [activeOfficerModal, setActiveOfficerModal] = useState(null);
   const [chatMessages, setChatMessages] = useState([
-    { sender: 'ai', text: 'Jai Hind. It is time for your daily routine update. How many hours did you sleep last night?' }
+    { sender: 'ai', text: 'Jai Hind. Please type "Hi" to start.' }
   ]);
   const [inputMessage, setInputMessage] = useState('');
   const [chatStep, setChatStep] = useState(0);
@@ -226,6 +226,29 @@ export default function App() {
           let updatedP = { ...p };
           
           if (chatStep === 0) {
+            if (userText.match(/hi|hello|hey|start/i)) {
+              aiResponse = "Jai Hind! How can I assist you today?";
+              nextStep = 1;
+            } else {
+              aiResponse = "Please type 'Hi' to start the check-in process.";
+            }
+          }
+          else if (chatStep === 1) {
+            if (userText.includes("Update Routine")) {
+              aiResponse = "Starting routine update. How many hours did you sleep last night?";
+              nextStep = 10;
+            } else if (userText.includes("Express Mental Feel")) {
+              aiResponse = "I am here to listen. How would you describe your current mental or physical stress level?";
+              nextStep = 20;
+            } else if (userText.includes("Report Other Problem")) {
+              aiResponse = "Please type the specific issue you are facing below. (Options are disabled so you can type freely)";
+              nextStep = 30;
+            } else {
+              aiResponse = "Please select one of the provided options to proceed.";
+            }
+          }
+          // ================= BRANCH A: ROUTINE =================
+          else if (chatStep === 10) {
             // Processing Sleep
             if (userText.includes('< 4')) {
               updatedP.sleepHours = 3.5;
@@ -241,46 +264,32 @@ export default function App() {
               if (fallback) updatedP.sleepHours = parseFloat(fallback[1]);
               aiResponse = `Noted your sleep at ${updatedP.sleepHours}h. How many consecutive shifts have you completed today?`;
             }
-            nextStep = 1;
+            nextStep = 11;
           } 
-          else if (chatStep === 1) {
+          else if (chatStep === 11) {
             // Processing Shifts
             if (userText.includes('1-2')) {
               updatedP.consecutiveShifts = 1;
-              aiResponse = "Understood. Workload is well within standard limits. Finally, are you experiencing any physical exhaustion or high stress right now?";
+              aiResponse = "Understood. Workload is well within standard limits. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?";
             } else if (userText.includes('3-4')) {
               updatedP.consecutiveShifts = 3;
-              aiResponse = "A standard operational load. Ensure you're taking proper downtime. Finally, are you experiencing any physical exhaustion or high stress right now?";
+              aiResponse = "A standard operational load. Ensure you're taking proper downtime. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?";
             } else if (userText.includes('5+')) {
               updatedP.consecutiveShifts = 5;
-              aiResponse = "That is a heavy, compounded workload. Fatigue will accrue quickly at this pace. Finally, are you experiencing any physical exhaustion or high stress right now?";
+              aiResponse = "That is a heavy, compounded workload. Fatigue will accrue quickly at this pace. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?";
             } else {
               const fallback = userText.match(/(\d+)/);
               if (fallback) updatedP.consecutiveShifts = parseInt(fallback[1], 10);
-              aiResponse = `Logged ${updatedP.consecutiveShifts} shifts. Finally, are you experiencing any physical exhaustion or high stress right now?`;
+              aiResponse = `Logged ${updatedP.consecutiveShifts} shifts. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?`;
             }
-            nextStep = 2;
+            nextStep = 12; // Submit Routine
           }
-          else if (chatStep === 2) {
-            // Processing Stress
-            if (userText.match(/SOS|Severe|exhaustion/i)) {
-              updatedP.stressScore = 95;
-              aiResponse = "Review complete. Your telemetry indicates a CRITICAL fatigue state. Do you want to submit this telemetry to the Welfare Panel for immediate analysis?";
-            } else if (userText.match(/Moderate/i)) {
-              updatedP.stressScore = 60;
-              aiResponse = "Review complete. Your telemetry indicates moderate fatigue. Do you want to submit this telemetry to the Welfare Panel for analysis?";
-            } else {
-              updatedP.stressScore = 20; // Fine
-              aiResponse = "Review complete. Your telemetry looks stable and healthy. Do you want to submit this telemetry to the Welfare Panel?";
-            }
-            nextStep = 3; // Ready to Submit
-          }
-          else if (chatStep === 3) {
+          else if (chatStep === 12) {
             if (userText.match(/Restart/i)) {
-              aiResponse = "Restarting routine check-in. How many hours did you sleep last night?";
-              nextStep = 0;
+              aiResponse = "Jai Hind! How can I assist you today?";
+              nextStep = 1;
             } else {
-              // Final Submit Calculation
+              // Final Submit Calculation for Routine
               let newRisk = 'Low';
               if (updatedP.sleepHours < 4.5 || updatedP.hrv < 25 || updatedP.consecutiveShifts > 6 || updatedP.stressScore > 80) {
                 newRisk = 'Critical';
@@ -292,26 +301,77 @@ export default function App() {
                 newRisk = 'Moderate';
               }
               updatedP.riskLevel = newRisk;
-              updatedP.lastUpdatedViaChat = true; // Add tracking flag
+              updatedP.lastUpdatedViaChat = true;
               
               if (newRisk === 'Critical' || newRisk === 'High') {
                 aiResponse = "⚠️ Telemetry submitted successfully! Your fatigue markers are elevated. I have updated your dashboard and automatically forwarded this to the Medical Officer.";
               } else {
                 aiResponse = "Telemetry submitted successfully! Your dashboard is updated. Have a safe day!";
               }
-
+              nextStep = 99; // Fully Done
+              hasUpdates = true;
+            }
+          }
+          // ================= BRANCH B: MENTAL FEEL =================
+          else if (chatStep === 20) {
+            // Processing Stress
+            if (userText.match(/SOS|Severe|exhaustion/i)) {
+              updatedP.stressScore = 95;
+              aiResponse = "I hear you, and help is available. Your telemetry indicates a CRITICAL fatigue state. Do you want to submit this to the Welfare Panel for immediate analysis and counseling?";
+            } else if (userText.match(/High stress/i)) {
+              updatedP.stressScore = 75;
+              aiResponse = "High stress logged. It is important to monitor this closely. Do you want to submit this to the Welfare Panel for analysis?";
+            } else {
+              updatedP.stressScore = 30; // Mild
+              aiResponse = "Mild fatigue noted. Make sure to get adequate rest. Do you want to submit this to the Welfare Panel?";
+            }
+            nextStep = 21; // Ready to Submit
+          }
+          else if (chatStep === 21) {
+            if (userText.match(/Restart/i)) {
+              aiResponse = "Jai Hind! How can I assist you today?";
+              nextStep = 1;
+            } else {
+              // Final Submit Calculation for Counseling
+              let newRisk = 'Low';
               if (updatedP.stressScore > 80) {
-                aiResponse = "🚨 CRITICAL SOS: Help is being dispatched immediately to your location. A Medical Officer has been notified.";
+                newRisk = 'Critical';
+                updatedP.burnoutProb = Math.min(99, Math.max(85, updatedP.burnoutProb + 25));
+              } else if (updatedP.stressScore > 50) {
+                newRisk = 'High';
+                updatedP.burnoutProb = Math.min(99, Math.max(65, updatedP.burnoutProb + 15));
+              }
+              updatedP.riskLevel = newRisk;
+              updatedP.lastUpdatedViaChat = true;
+              
+              aiResponse = "Your mental wellness update has been submitted securely to the Medical Officer.";
+              if (updatedP.stressScore > 80) {
+                aiResponse += " 🚨 CRITICAL SOS: Help is being dispatched immediately to your location. Please stay calm, someone will contact you shortly.";
                 showToast("CRITICAL SOS DISPATCHED", "error");
               }
-              
-              nextStep = 4; // Fully Done
+              nextStep = 99; // Fully Done
+              hasUpdates = true;
+            }
+          }
+          // ================= BRANCH C: CUSTOM PROBLEM =================
+          else if (chatStep === 30) {
+            aiResponse = "Thank you for sharing. I have drafted a secure report containing your issue. Do you want to submit this to the Command/Medical Panel?";
+            nextStep = 31;
+          }
+          else if (chatStep === 31) {
+            if (userText.match(/Restart/i)) {
+              aiResponse = "Jai Hind! How can I assist you today?";
+              nextStep = 1;
+            } else {
+              updatedP.lastUpdatedViaChat = true;
+              aiResponse = "Your custom report has been submitted to the Welfare Panel successfully. An officer will review it shortly.";
+              nextStep = 99; // Fully Done
               hasUpdates = true;
             }
           }
           else {
             // Done state fallback
-            aiResponse = "I have already updated your routine today. Let me know if you need anything else.";
+            aiResponse = "Your check-in is complete. Please refresh the page if you need to start a new session.";
           }
 
           return updatedP;
@@ -1301,13 +1361,19 @@ Report Generated: ${new Date().toLocaleString()}`;
                   )}
                 </div>
 
-                {chatStep < 4 && (
+                {chatStep !== 99 && (
                   <div className="flex flex-wrap gap-1.5 pb-2">
                     {(
-                      chatStep === 0 ? ["< 4 hours", "5-6 hours", "7+ hours", "Others..."] :
-                      chatStep === 1 ? ["1-2 shifts", "3-4 shifts", "5+ shifts", "Others..."] :
-                      chatStep === 2 ? ["No, I feel fine", "Moderate fatigue", "Severe exhaustion (SOS)", "Others..."] :
-                      ["Submit to Welfare Panel", "Restart Form"]
+                      chatStep === 0 ? [] : // User must type Hi
+                      chatStep === 1 ? ["Update Routine (Health/Duty)", "Express Mental Feel (Stress/Counseling)", "Report Other Problem"] :
+                      chatStep === 10 ? ["< 4 hours", "5-6 hours", "7+ hours", "Others..."] :
+                      chatStep === 11 ? ["1-2 shifts", "3-4 shifts", "5+ shifts", "Others..."] :
+                      chatStep === 12 ? ["Submit to Welfare Panel", "Restart Form"] :
+                      chatStep === 20 ? ["Mild fatigue", "High stress", "Severe exhaustion / SOS", "Others..."] :
+                      chatStep === 21 ? ["Submit to Welfare Panel", "Restart Form"] :
+                      chatStep === 30 ? [] : // Custom typing mode
+                      chatStep === 31 ? ["Submit to Welfare Panel", "Restart Form"] :
+                      []
                     ).map((opt, i) => (
                       <button 
                         key={i}
@@ -1319,9 +1385,9 @@ Report Generated: ${new Date().toLocaleString()}`;
                             handleSendMessage(null, opt);
                           }
                         }}
-                        className={`${chatStep === 3 && opt === "Submit to Welfare Panel" ? "bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 font-semibold" : "bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"} px-2 py-1 rounded-full text-[10px] transition border text-left flex items-center gap-1`}
+                        className={`${(chatStep === 12 || chatStep === 21 || chatStep === 31) && opt === "Submit to Welfare Panel" ? "bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 font-semibold" : "bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"} px-2 py-1 rounded-full text-[10px] transition border text-left flex items-center gap-1`}
                       >
-                        {chatStep === 3 && opt === "Submit to Welfare Panel" && <CheckCircle2 className="h-3 w-3" />}
+                        {(chatStep === 12 || chatStep === 21 || chatStep === 31) && opt === "Submit to Welfare Panel" && <CheckCircle2 className="h-3 w-3" />}
                         {opt}
                       </button>
                     ))}
@@ -1334,11 +1400,11 @@ Report Generated: ${new Date().toLocaleString()}`;
                     type="text" 
                     value={inputMessage}
                     onChange={e => setInputMessage(e.target.value)}
-                    placeholder={chatStep === 4 ? "Chat completed..." : "Type your response..."}
-                    disabled={chatStep === 4}
+                    placeholder={chatStep === 99 ? "Chat completed..." : "Type your response..."}
+                    disabled={chatStep === 99}
                     className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 text-xs text-slate-200 focus:outline-none disabled:opacity-50"
                   />
-                  <button type="submit" disabled={chatStep === 4} className="bg-orange-600 hover:bg-orange-500 text-white p-1.5 rounded disabled:opacity-50">
+                  <button type="submit" disabled={chatStep === 99} className="bg-orange-600 hover:bg-orange-500 text-white p-1.5 rounded disabled:opacity-50">
                     <Send className="h-3.5 w-3.5" />
                   </button>
                 </form>
