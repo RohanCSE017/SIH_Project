@@ -187,8 +187,8 @@ export default function ModelAnalyticsHub() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          <div className="xl:col-span-1 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-1 space-y-6">
             <div className="bg-[#111a2e] border border-slate-800 rounded-xl p-5 shadow-xl relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#06b6d4] to-[#10b981]"></div>
               
@@ -332,7 +332,7 @@ export default function ModelAnalyticsHub() {
             </div>
           </div>
 
-          <div className="xl:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-6">
             <div className="flex flex-wrap gap-2 p-1 bg-[#111a2e] rounded-lg border border-slate-800">
               <button onClick={() => setActiveTab('matrix')} className={`flex items-center gap-2 px-4 py-2 text-xs font-mono rounded transition-colors ${activeTab === 'matrix' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
                 <Layers className="h-3.5 w-3.5" /> Confusion Matrix
