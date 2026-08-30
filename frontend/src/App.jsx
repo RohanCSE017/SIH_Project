@@ -3,7 +3,7 @@ import {
   Shield, AlertTriangle, Activity, UserCheck, Heart, Moon, 
   Brain, Bell, Filter, RefreshCw, Send, Lock, ChevronRight,
   TrendingUp, Calendar, CheckCircle2, MessageSquare, PhoneCall,
-  LayoutDashboard, Stethoscope, Smartphone, Sparkles, User, ArrowLeft, X, Database
+  LayoutDashboard, Stethoscope, Smartphone, Sparkles, User, ArrowLeft, X, Database, HeartPulse, Zap
 } from 'lucide-react';
 import { 
   LineChart, Line, BarChart, Bar, RadarChart, PolarGrid, 
@@ -227,67 +227,89 @@ export default function App() {
           
           if (chatStep === 0) {
             // Processing Sleep
-            if (userText.includes('< 4')) updatedP.sleepHours = 3.5;
-            else if (userText.includes('5-6')) updatedP.sleepHours = 5.5;
-            else if (userText.includes('7+')) updatedP.sleepHours = 7.5;
-            else {
+            if (userText.includes('< 4')) {
+              updatedP.sleepHours = 3.5;
+              aiResponse = "Only 3.5 hours? That is dangerously low. Chronic sleep debt severely impacts cognitive function. How many consecutive shifts have you completed today?";
+            } else if (userText.includes('5-6')) {
+              updatedP.sleepHours = 5.5;
+              aiResponse = "That is below the optimal threshold. Please prioritize rest tonight. How many consecutive shifts have you completed today?";
+            } else if (userText.includes('7+')) {
+              updatedP.sleepHours = 7.5;
+              aiResponse = "Excellent. A full night's sleep is critical for recovery and performance. How many consecutive shifts have you completed today?";
+            } else {
               const fallback = userText.match(/(\d+(?:\.\d+)?)/);
               if (fallback) updatedP.sleepHours = parseFloat(fallback[1]);
+              aiResponse = `Noted your sleep at ${updatedP.sleepHours}h. How many consecutive shifts have you completed today?`;
             }
-            aiResponse = "Noted. How many consecutive shifts have you completed today?";
             nextStep = 1;
-            hasUpdates = true;
           } 
           else if (chatStep === 1) {
             // Processing Shifts
-            if (userText.includes('1-2')) updatedP.consecutiveShifts = 1;
-            else if (userText.includes('3-4')) updatedP.consecutiveShifts = 3;
-            else if (userText.includes('5+')) updatedP.consecutiveShifts = 5;
-            else {
+            if (userText.includes('1-2')) {
+              updatedP.consecutiveShifts = 1;
+              aiResponse = "Understood. Workload is well within standard limits. Finally, are you experiencing any physical exhaustion or high stress right now?";
+            } else if (userText.includes('3-4')) {
+              updatedP.consecutiveShifts = 3;
+              aiResponse = "A standard operational load. Ensure you're taking proper downtime. Finally, are you experiencing any physical exhaustion or high stress right now?";
+            } else if (userText.includes('5+')) {
+              updatedP.consecutiveShifts = 5;
+              aiResponse = "That is a heavy, compounded workload. Fatigue will accrue quickly at this pace. Finally, are you experiencing any physical exhaustion or high stress right now?";
+            } else {
               const fallback = userText.match(/(\d+)/);
               if (fallback) updatedP.consecutiveShifts = parseInt(fallback[1], 10);
+              aiResponse = `Logged ${updatedP.consecutiveShifts} shifts. Finally, are you experiencing any physical exhaustion or high stress right now?`;
             }
-            aiResponse = "Got it. Finally, are you experiencing any physical exhaustion or high stress right now?";
             nextStep = 2;
-            hasUpdates = true;
           }
           else if (chatStep === 2) {
             // Processing Stress
             if (userText.match(/SOS|Severe|exhaustion/i)) {
               updatedP.stressScore = 95;
+              aiResponse = "Review complete. Your telemetry indicates a CRITICAL fatigue state. Do you want to submit this telemetry to the Welfare Panel for immediate analysis?";
             } else if (userText.match(/Moderate/i)) {
               updatedP.stressScore = 60;
+              aiResponse = "Review complete. Your telemetry indicates moderate fatigue. Do you want to submit this telemetry to the Welfare Panel for analysis?";
             } else {
               updatedP.stressScore = 20; // Fine
+              aiResponse = "Review complete. Your telemetry looks stable and healthy. Do you want to submit this telemetry to the Welfare Panel?";
             }
-            
-            // Final Calculation
-            let newRisk = 'Low';
-            if (updatedP.sleepHours < 4.5 || updatedP.hrv < 25 || updatedP.consecutiveShifts > 6 || updatedP.stressScore > 80) {
-              newRisk = 'Critical';
-              updatedP.burnoutProb = Math.min(99, Math.max(85, updatedP.burnoutProb + 25));
-            } else if (updatedP.sleepHours < 6.0 || updatedP.hrv < 45 || updatedP.stressScore > 50) {
-              newRisk = 'High';
-              updatedP.burnoutProb = Math.min(99, Math.max(65, updatedP.burnoutProb + 15));
-            } else if (updatedP.sleepHours <= 7.0 || updatedP.hrv < 55) {
-              newRisk = 'Moderate';
-            }
-            updatedP.riskLevel = newRisk;
-            
-            if (newRisk === 'Critical' || newRisk === 'High') {
-              aiResponse = "⚠️ Your fatigue markers are elevated. I have updated your dashboard and automatically forwarded this telemetry to the Medical Officer.";
+            nextStep = 3; // Ready to Submit
+          }
+          else if (chatStep === 3) {
+            if (userText.match(/Restart/i)) {
+              aiResponse = "Restarting routine check-in. How many hours did you sleep last night?";
+              nextStep = 0;
             } else {
-              aiResponse = "Your metrics look good. Your dashboard is updated. Have a safe day!";
-            }
+              // Final Submit Calculation
+              let newRisk = 'Low';
+              if (updatedP.sleepHours < 4.5 || updatedP.hrv < 25 || updatedP.consecutiveShifts > 6 || updatedP.stressScore > 80) {
+                newRisk = 'Critical';
+                updatedP.burnoutProb = Math.min(99, Math.max(85, updatedP.burnoutProb + 25));
+              } else if (updatedP.sleepHours < 6.0 || updatedP.hrv < 45 || updatedP.stressScore > 50) {
+                newRisk = 'High';
+                updatedP.burnoutProb = Math.min(99, Math.max(65, updatedP.burnoutProb + 15));
+              } else if (updatedP.sleepHours <= 7.0 || updatedP.hrv < 55) {
+                newRisk = 'Moderate';
+              }
+              updatedP.riskLevel = newRisk;
+              updatedP.lastUpdatedViaChat = true; // Add tracking flag
+              
+              if (newRisk === 'Critical' || newRisk === 'High') {
+                aiResponse = "⚠️ Telemetry submitted successfully! Your fatigue markers are elevated. I have updated your dashboard and automatically forwarded this to the Medical Officer.";
+              } else {
+                aiResponse = "Telemetry submitted successfully! Your dashboard is updated. Have a safe day!";
+              }
 
-            if (updatedP.stressScore > 80) {
-              aiResponse = "🚨 CRITICAL SOS: Help is being dispatched immediately to your location. A Medical Officer has been notified.";
-              showToast("CRITICAL SOS DISPATCHED", "error");
+              if (updatedP.stressScore > 80) {
+                aiResponse = "🚨 CRITICAL SOS: Help is being dispatched immediately to your location. A Medical Officer has been notified.";
+                showToast("CRITICAL SOS DISPATCHED", "error");
+              }
+              
+              nextStep = 4; // Fully Done
+              hasUpdates = true;
             }
-            
-            nextStep = 3; // Done
-            hasUpdates = true;
-          } else {
+          }
+          else {
             // Done state fallback
             aiResponse = "I have already updated your routine today. Let me know if you need anything else.";
           }
@@ -1064,25 +1086,34 @@ Report Generated: ${new Date().toLocaleString()}`;
         )}
 
         {/* ========================================================= */}
-        {/* 2. MEDICAL OFFICER / COUNSELOR PORTAL                      */}
+        {/* 2. MEDICAL WELFARE PORTAL (Clinical Dashboard)            */}
         {/* ========================================================= */}
         {activePortal === 'medical' && (currentUser.role === 'developer' || currentUser.role === 'managing_agent') && (
-          <div className="space-y-6">
-            <div className="bg-gradient-to-r from-slate-900 via-emerald-950/30 to-slate-900 border border-emerald-900/40 rounded-xl p-5">
+          <div className="animate-fade-in space-y-6">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
+              <div>
+                <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                  <HeartPulse className="h-7 w-7 text-emerald-500" />
+                  Clinical Risk Matrix
+                </h2>
+                <p className="text-slate-400 text-sm mt-1">Advanced telemetry & mental health evaluation layer</p>
+              </div>
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-emerald-950 border border-emerald-800 rounded-lg text-emerald-400">
-                  <Brain className="h-6 w-6" />
-                </div>
-                <div>
-                  <h2 className="text-base font-semibold text-slate-100">Clinical Risk Matrix & Predictive Psychological Cards</h2>
-                  <p className="text-xs text-slate-400">Deep biometric analysis combining wearable HRV metrics with PHQ-9 & GAD-7 assessment logs.</p>
-                </div>
+                <button className="bg-emerald-950/40 border border-emerald-800/50 hover:bg-emerald-900/60 text-emerald-400 px-4 py-2 rounded-xl text-sm transition flex items-center gap-2">
+                  <Activity className="h-4 w-4" /> Download Medical Report
+                </button>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {personnelList.filter(p => p.riskLevel === 'Critical' || p.riskLevel === 'High').slice(0, 6).map(officer => (
-                <div key={officer.id} className={`glass-panel p-5 flex flex-col justify-between hover:scale-[1.02] transition-all duration-300 ${officer.riskLevel === 'Critical' ? 'glass-glow-red border-rose-900/50' : 'border border-slate-700/50 hover:border-slate-500'}`}>
+                <div key={officer.id} className={`glass-panel p-5 flex flex-col justify-between hover:scale-[1.02] transition-all duration-300 relative ${officer.riskLevel === 'Critical' ? 'glass-glow-red border-rose-900/50' : 'border border-slate-700/50 hover:border-slate-500'}`}>
+                  {/* NEW TELEMETRY BADGE */}
+                  {officer.lastUpdatedViaChat && (
+                    <div className="absolute top-0 right-0 bg-emerald-600 text-white text-[9px] font-bold px-2.5 py-1 rounded-bl-lg rounded-tr-xl shadow-lg shadow-emerald-600/30 animate-[pulse_2s_infinite] flex items-center gap-1 border-b border-l border-emerald-500">
+                      <Zap className="h-2.5 w-2.5" /> NEW TELEMETRY
+                    </div>
+                  )}
                   <div>
                     <div className="flex justify-between items-start mb-3">
                       <div>
@@ -1270,12 +1301,13 @@ Report Generated: ${new Date().toLocaleString()}`;
                   )}
                 </div>
 
-                {chatStep < 3 && (
+                {chatStep < 4 && (
                   <div className="flex flex-wrap gap-1.5 pb-2">
                     {(
                       chatStep === 0 ? ["< 4 hours", "5-6 hours", "7+ hours", "Others..."] :
                       chatStep === 1 ? ["1-2 shifts", "3-4 shifts", "5+ shifts", "Others..."] :
-                      ["No, I feel fine", "Moderate fatigue", "Severe exhaustion (SOS)", "Others..."]
+                      chatStep === 2 ? ["No, I feel fine", "Moderate fatigue", "Severe exhaustion (SOS)", "Others..."] :
+                      ["Submit to Welfare Panel", "Restart Form"]
                     ).map((opt, i) => (
                       <button 
                         key={i}
@@ -1287,8 +1319,9 @@ Report Generated: ${new Date().toLocaleString()}`;
                             handleSendMessage(null, opt);
                           }
                         }}
-                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-full text-[10px] transition border border-slate-700 text-left"
+                        className={`${chatStep === 3 && opt === "Submit to Welfare Panel" ? "bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 font-semibold" : "bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"} px-2 py-1 rounded-full text-[10px] transition border text-left flex items-center gap-1`}
                       >
+                        {chatStep === 3 && opt === "Submit to Welfare Panel" && <CheckCircle2 className="h-3 w-3" />}
                         {opt}
                       </button>
                     ))}
@@ -1301,11 +1334,11 @@ Report Generated: ${new Date().toLocaleString()}`;
                     type="text" 
                     value={inputMessage}
                     onChange={e => setInputMessage(e.target.value)}
-                    placeholder={chatStep === 3 ? "Chat completed..." : "Type your response..."}
-                    disabled={chatStep === 3}
+                    placeholder={chatStep === 4 ? "Chat completed..." : "Type your response..."}
+                    disabled={chatStep === 4}
                     className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 text-xs text-slate-200 focus:outline-none disabled:opacity-50"
                   />
-                  <button type="submit" disabled={chatStep === 3} className="bg-orange-600 hover:bg-orange-500 text-white p-1.5 rounded disabled:opacity-50">
+                  <button type="submit" disabled={chatStep === 4} className="bg-orange-600 hover:bg-orange-500 text-white p-1.5 rounded disabled:opacity-50">
                     <Send className="h-3.5 w-3.5" />
                   </button>
                 </form>
