@@ -219,77 +219,140 @@ export default function App() {
       let aiResponse = "";
       let nextStep = chatStep;
       let hasUpdates = false;
+      let doUpdate = false;
+      
+      // Calculate state changes synchronously outside of React's setPersonnelList callback
+      let sleepUpdate = null;
+      let shiftUpdate = null;
+      let stressUpdate = null;
+      let isFinalSubmit = false;
 
-      // Stateful Logic
-      setPersonnelList(prev => prev.map(p => {
-        if (p.id === currentUser?.id) {
-          let updatedP = { ...p };
-          
-          if (chatStep === 0) {
-            if (userText.match(/hi|hello|hey|start/i)) {
-              aiResponse = "Jai Hind! How can I assist you today?";
-              nextStep = 1;
-            } else {
-              aiResponse = "Please type 'Hi' to start the check-in process.";
-            }
-          }
-          else if (chatStep === 1) {
-            if (userText.includes("Update Routine")) {
-              aiResponse = "Starting routine update. How many hours did you sleep last night?";
-              nextStep = 10;
-            } else if (userText.includes("Express Mental Feel")) {
-              aiResponse = "I am here to listen. How would you describe your current mental or physical stress level?";
-              nextStep = 20;
-            } else if (userText.includes("Report Other Problem")) {
-              aiResponse = "Please type the specific issue you are facing below. (Options are disabled so you can type freely)";
-              nextStep = 30;
-            } else {
-              aiResponse = "Please select one of the provided options to proceed.";
-            }
-          }
-          // ================= BRANCH A: ROUTINE =================
-          else if (chatStep === 10) {
-            // Processing Sleep
-            if (userText.includes('< 4')) {
-              updatedP.sleepHours = 3.5;
-              aiResponse = "Only 3.5 hours? That is dangerously low. Chronic sleep debt severely impacts cognitive function. How many consecutive shifts have you completed today?";
-            } else if (userText.includes('5-6')) {
-              updatedP.sleepHours = 5.5;
-              aiResponse = "That is below the optimal threshold. Please prioritize rest tonight. How many consecutive shifts have you completed today?";
-            } else if (userText.includes('7+')) {
-              updatedP.sleepHours = 7.5;
-              aiResponse = "Excellent. A full night's sleep is critical for recovery and performance. How many consecutive shifts have you completed today?";
-            } else {
-              const fallback = userText.match(/(\d+(?:\.\d+)?)/);
-              if (fallback) updatedP.sleepHours = parseFloat(fallback[1]);
-              aiResponse = `Noted your sleep at ${updatedP.sleepHours}h. How many consecutive shifts have you completed today?`;
-            }
-            nextStep = 11;
-          } 
-          else if (chatStep === 11) {
-            // Processing Shifts
-            if (userText.includes('1-2')) {
-              updatedP.consecutiveShifts = 1;
-              aiResponse = "Understood. Workload is well within standard limits. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?";
-            } else if (userText.includes('3-4')) {
-              updatedP.consecutiveShifts = 3;
-              aiResponse = "A standard operational load. Ensure you're taking proper downtime. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?";
-            } else if (userText.includes('5+')) {
-              updatedP.consecutiveShifts = 5;
-              aiResponse = "That is a heavy, compounded workload. Fatigue will accrue quickly at this pace. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?";
-            } else {
-              const fallback = userText.match(/(\d+)/);
-              if (fallback) updatedP.consecutiveShifts = parseInt(fallback[1], 10);
-              aiResponse = `Logged ${updatedP.consecutiveShifts} shifts. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?`;
-            }
-            nextStep = 12; // Submit Routine
-          }
-          else if (chatStep === 12) {
-            if (userText.match(/Restart/i)) {
-              aiResponse = "Jai Hind! How can I assist you today?";
-              nextStep = 1;
-            } else {
-              // Final Submit Calculation for Routine
+      if (chatStep === 0) {
+        if (userText.match(/hi|hello|hey|start/i)) {
+          aiResponse = "Jai Hind! How can I assist you today?";
+          nextStep = 1;
+        } else {
+          aiResponse = "Please type 'Hi' to start the check-in process.";
+        }
+      }
+      else if (chatStep === 1) {
+        if (userText.includes("Update Routine")) {
+          aiResponse = "Starting routine update. How many hours did you sleep last night?";
+          nextStep = 10;
+        } else if (userText.includes("Express Mental Feel")) {
+          aiResponse = "I am here to listen. How would you describe your current mental or physical stress level?";
+          nextStep = 20;
+        } else if (userText.includes("Report Other Problem")) {
+          aiResponse = "Please type the specific issue you are facing below. (Options are disabled so you can type freely)";
+          nextStep = 30;
+        } else {
+          aiResponse = "Please select one of the provided options to proceed.";
+        }
+      }
+      // ================= BRANCH A: ROUTINE =================
+      else if (chatStep === 10) {
+        if (userText.includes('< 4')) {
+          sleepUpdate = 3.5;
+          aiResponse = "Only 3.5 hours? That is dangerously low. Chronic sleep debt severely impacts cognitive function. How many consecutive shifts have you completed today?";
+        } else if (userText.includes('5-6')) {
+          sleepUpdate = 5.5;
+          aiResponse = "That is below the optimal threshold. Please prioritize rest tonight. How many consecutive shifts have you completed today?";
+        } else if (userText.includes('7+')) {
+          sleepUpdate = 7.5;
+          aiResponse = "Excellent. A full night's sleep is critical for recovery and performance. How many consecutive shifts have you completed today?";
+        } else {
+          const fallback = userText.match(/(\d+(?:\.\d+)?)/);
+          sleepUpdate = fallback ? parseFloat(fallback[1]) : 6.0;
+          aiResponse = `Noted your sleep at ${sleepUpdate}h. How many consecutive shifts have you completed today?`;
+        }
+        doUpdate = true;
+        nextStep = 11;
+      } 
+      else if (chatStep === 11) {
+        if (userText.includes('1-2')) {
+          shiftUpdate = 1;
+          aiResponse = "Understood. Workload is well within standard limits. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?";
+        } else if (userText.includes('3-4')) {
+          shiftUpdate = 3;
+          aiResponse = "A standard operational load. Ensure you're taking proper downtime. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?";
+        } else if (userText.includes('5+')) {
+          shiftUpdate = 5;
+          aiResponse = "That is a heavy, compounded workload. Fatigue will accrue quickly at this pace. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?";
+        } else {
+          const fallback = userText.match(/(\d+)/);
+          shiftUpdate = fallback ? parseInt(fallback[1], 10) : 1;
+          aiResponse = `Logged ${shiftUpdate} shifts. Review complete. Do you want to submit this routine telemetry to the Welfare Panel?`;
+        }
+        doUpdate = true;
+        nextStep = 12;
+      }
+      else if (chatStep === 12) {
+        if (userText.match(/Restart/i)) {
+          aiResponse = "Jai Hind! How can I assist you today?";
+          nextStep = 1;
+        } else {
+          isFinalSubmit = true;
+          doUpdate = true;
+          hasUpdates = true;
+          nextStep = 99;
+        }
+      }
+      // ================= BRANCH B: MENTAL FEEL =================
+      else if (chatStep === 20) {
+        if (userText.match(/SOS|Severe|exhaustion/i)) {
+          stressUpdate = 95;
+          aiResponse = "I hear you, and help is available. Your telemetry indicates a CRITICAL fatigue state. Do you want to submit this to the Welfare Panel for immediate analysis and counseling?";
+        } else if (userText.match(/High stress/i)) {
+          stressUpdate = 75;
+          aiResponse = "High stress logged. It is important to monitor this closely. Do you want to submit this to the Welfare Panel for analysis?";
+        } else {
+          stressUpdate = 30; // Mild
+          aiResponse = "Mild fatigue noted. Make sure to get adequate rest. Do you want to submit this to the Welfare Panel?";
+        }
+        doUpdate = true;
+        nextStep = 21;
+      }
+      else if (chatStep === 21) {
+        if (userText.match(/Restart/i)) {
+          aiResponse = "Jai Hind! How can I assist you today?";
+          nextStep = 1;
+        } else {
+          isFinalSubmit = true;
+          doUpdate = true;
+          hasUpdates = true;
+          nextStep = 99;
+        }
+      }
+      // ================= BRANCH C: CUSTOM PROBLEM =================
+      else if (chatStep === 30) {
+        aiResponse = "Thank you for sharing. I have drafted a secure report containing your issue. Do you want to submit this to the Command/Medical Panel?";
+        nextStep = 31;
+      }
+      else if (chatStep === 31) {
+        if (userText.match(/Restart/i)) {
+          aiResponse = "Jai Hind! How can I assist you today?";
+          nextStep = 1;
+        } else {
+          isFinalSubmit = true;
+          doUpdate = true;
+          hasUpdates = true;
+          nextStep = 99;
+        }
+      }
+      else {
+        aiResponse = "Your check-in is complete. Please refresh the page if you need to start a new session.";
+      }
+
+      // Apply the updates to personnelList if needed
+      if (doUpdate) {
+        setPersonnelList(prev => prev.map(p => {
+          if (p.id === currentUser?.id) {
+            let updatedP = { ...p };
+            if (sleepUpdate !== null) updatedP.sleepHours = sleepUpdate;
+            if (shiftUpdate !== null) updatedP.consecutiveShifts = shiftUpdate;
+            if (stressUpdate !== null) updatedP.stressScore = stressUpdate;
+            
+            if (isFinalSubmit) {
               let newRisk = 'Low';
               if (updatedP.sleepHours < 4.5 || updatedP.hrv < 25 || updatedP.consecutiveShifts > 6 || updatedP.stressScore > 80) {
                 newRisk = 'Critical';
@@ -302,82 +365,23 @@ export default function App() {
               }
               updatedP.riskLevel = newRisk;
               updatedP.lastUpdatedViaChat = true;
-              
+
               if (newRisk === 'Critical' || newRisk === 'High') {
                 aiResponse = "⚠️ Telemetry submitted successfully! Your fatigue markers are elevated. I have updated your dashboard and automatically forwarded this to the Medical Officer.";
               } else {
                 aiResponse = "Telemetry submitted successfully! Your dashboard is updated. Have a safe day!";
               }
-              nextStep = 99; // Fully Done
-              hasUpdates = true;
-            }
-          }
-          // ================= BRANCH B: MENTAL FEEL =================
-          else if (chatStep === 20) {
-            // Processing Stress
-            if (userText.match(/SOS|Severe|exhaustion/i)) {
-              updatedP.stressScore = 95;
-              aiResponse = "I hear you, and help is available. Your telemetry indicates a CRITICAL fatigue state. Do you want to submit this to the Welfare Panel for immediate analysis and counseling?";
-            } else if (userText.match(/High stress/i)) {
-              updatedP.stressScore = 75;
-              aiResponse = "High stress logged. It is important to monitor this closely. Do you want to submit this to the Welfare Panel for analysis?";
-            } else {
-              updatedP.stressScore = 30; // Mild
-              aiResponse = "Mild fatigue noted. Make sure to get adequate rest. Do you want to submit this to the Welfare Panel?";
-            }
-            nextStep = 21; // Ready to Submit
-          }
-          else if (chatStep === 21) {
-            if (userText.match(/Restart/i)) {
-              aiResponse = "Jai Hind! How can I assist you today?";
-              nextStep = 1;
-            } else {
-              // Final Submit Calculation for Counseling
-              let newRisk = 'Low';
+
               if (updatedP.stressScore > 80) {
-                newRisk = 'Critical';
-                updatedP.burnoutProb = Math.min(99, Math.max(85, updatedP.burnoutProb + 25));
-              } else if (updatedP.stressScore > 50) {
-                newRisk = 'High';
-                updatedP.burnoutProb = Math.min(99, Math.max(65, updatedP.burnoutProb + 15));
-              }
-              updatedP.riskLevel = newRisk;
-              updatedP.lastUpdatedViaChat = true;
-              
-              aiResponse = "Your mental wellness update has been submitted securely to the Medical Officer.";
-              if (updatedP.stressScore > 80) {
-                aiResponse += " 🚨 CRITICAL SOS: Help is being dispatched immediately to your location. Please stay calm, someone will contact you shortly.";
+                aiResponse += " 🚨 CRITICAL SOS: Help is being dispatched immediately to your location. A Medical Officer has been notified.";
                 showToast("CRITICAL SOS DISPATCHED", "error");
               }
-              nextStep = 99; // Fully Done
-              hasUpdates = true;
             }
+            return updatedP;
           }
-          // ================= BRANCH C: CUSTOM PROBLEM =================
-          else if (chatStep === 30) {
-            aiResponse = "Thank you for sharing. I have drafted a secure report containing your issue. Do you want to submit this to the Command/Medical Panel?";
-            nextStep = 31;
-          }
-          else if (chatStep === 31) {
-            if (userText.match(/Restart/i)) {
-              aiResponse = "Jai Hind! How can I assist you today?";
-              nextStep = 1;
-            } else {
-              updatedP.lastUpdatedViaChat = true;
-              aiResponse = "Your custom report has been submitted to the Welfare Panel successfully. An officer will review it shortly.";
-              nextStep = 99; // Fully Done
-              hasUpdates = true;
-            }
-          }
-          else {
-            // Done state fallback
-            aiResponse = "Your check-in is complete. Please refresh the page if you need to start a new session.";
-          }
-
-          return updatedP;
-        }
-        return p;
-      }));
+          return p;
+        }));
+      }
 
       setChatStep(nextStep);
       setChatMessages(prev => [
@@ -385,7 +389,7 @@ export default function App() {
         { sender: 'ai', text: aiResponse }
       ]);
       
-      if (hasUpdates && nextStep === 3) {
+      if (hasUpdates) {
         showToast("Telemetry completely synced with Medical Portal", "success");
       }
     }, 1500);
