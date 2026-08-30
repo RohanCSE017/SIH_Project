@@ -103,9 +103,10 @@ export default function App() {
   const [selectedRisk, setSelectedRisk] = useState('All');
   const [activeOfficerModal, setActiveOfficerModal] = useState(null);
   const [chatMessages, setChatMessages] = useState([
-    { sender: 'ai', text: 'Jai Hind, Officer. I am your Welfare Assistant. How are you feeling after your shift today?' }
+    { sender: 'ai', text: 'Jai Hind. It is time for your daily routine update. How many hours did you sleep last night?' }
   ]);
   const [inputMessage, setInputMessage] = useState('');
+  const [chatStep, setChatStep] = useState(0);
   
   // Hackathon Polish States
   const [toast, setToast] = useState(null); // { message, type }
@@ -212,76 +213,95 @@ export default function App() {
 
     setTimeout(() => {
       setIsAITyping(false);
-      let aiResponse = "Thank you for sharing. Based on your inputs, your fatigue markers are stable. Remember to stay hydrated.";
+      let aiResponse = "";
+      let nextStep = chatStep;
       let hasUpdates = false;
 
-      // Simple NLP Regex extraction
-      const sleepMatch = userText.match(/(?:sleep|slept).*?(\d+(?:\.\d+)?)/i);
-      const shiftMatch = userText.match(/(?:shift|duty).*?(\d+)/i);
-      const hrvMatch = userText.match(/(?:hrv|heart|bpm).*?(\d+)/i);
-      const distressMatch = userText.match(/(stress|tired|exhausted|suicide|emergency|help|collapse|pain)/i);
-
-      if (sleepMatch || shiftMatch || hrvMatch || distressMatch) {
-        setPersonnelList(prev => prev.map(p => {
-          if (p.id === currentUser?.id) {
-            let updatedP = { ...p };
+      // Stateful Logic
+      setPersonnelList(prev => prev.map(p => {
+        if (p.id === currentUser?.id) {
+          let updatedP = { ...p };
+          
+          if (chatStep === 0) {
+            // Processing Sleep
+            if (userText.includes('< 4')) updatedP.sleepHours = 3.5;
+            else if (userText.includes('5-6')) updatedP.sleepHours = 5.5;
+            else if (userText.includes('7+')) updatedP.sleepHours = 7.5;
+            else {
+              const fallback = userText.match(/(\d+(?:\.\d+)?)/);
+              if (fallback) updatedP.sleepHours = parseFloat(fallback[1]);
+            }
+            aiResponse = "Noted. How many consecutive shifts have you completed today?";
+            nextStep = 1;
+            hasUpdates = true;
+          } 
+          else if (chatStep === 1) {
+            // Processing Shifts
+            if (userText.includes('1-2')) updatedP.consecutiveShifts = 1;
+            else if (userText.includes('3-4')) updatedP.consecutiveShifts = 3;
+            else if (userText.includes('5+')) updatedP.consecutiveShifts = 5;
+            else {
+              const fallback = userText.match(/(\d+)/);
+              if (fallback) updatedP.consecutiveShifts = parseInt(fallback[1], 10);
+            }
+            aiResponse = "Got it. Finally, are you experiencing any physical exhaustion or high stress right now?";
+            nextStep = 2;
+            hasUpdates = true;
+          }
+          else if (chatStep === 2) {
+            // Processing Stress
+            if (userText.match(/SOS|Severe|exhaustion/i)) {
+              updatedP.stressScore = 95;
+            } else if (userText.match(/Moderate/i)) {
+              updatedP.stressScore = 60;
+            } else {
+              updatedP.stressScore = 20; // Fine
+            }
             
-            if (sleepMatch) updatedP.sleepHours = parseFloat(sleepMatch[1]);
-            if (shiftMatch) updatedP.consecutiveShifts = parseInt(shiftMatch[1], 10);
-            if (hrvMatch) updatedP.hrv = parseInt(hrvMatch[1], 10);
-            if (distressMatch) updatedP.stressScore = Math.min(100, updatedP.stressScore + 30);
-            
-            // Recalculate Risk
+            // Final Calculation
             let newRisk = 'Low';
-            if (updatedP.sleepHours < 4.5 || updatedP.hrv < 25 || updatedP.consecutiveShifts > 6 || distressMatch) {
+            if (updatedP.sleepHours < 4.5 || updatedP.hrv < 25 || updatedP.consecutiveShifts > 6 || updatedP.stressScore > 80) {
               newRisk = 'Critical';
               updatedP.burnoutProb = Math.min(99, Math.max(85, updatedP.burnoutProb + 25));
-            } else if (updatedP.sleepHours < 6.0 || updatedP.hrv < 45 || updatedP.stressScore > 75) {
+            } else if (updatedP.sleepHours < 6.0 || updatedP.hrv < 45 || updatedP.stressScore > 50) {
               newRisk = 'High';
               updatedP.burnoutProb = Math.min(99, Math.max(65, updatedP.burnoutProb + 15));
             } else if (updatedP.sleepHours <= 7.0 || updatedP.hrv < 55) {
               newRisk = 'Moderate';
             }
-            
             updatedP.riskLevel = newRisk;
             
-            // Generate AI Response based on updates
-            let responseParts = [];
-            if (sleepMatch) responseParts.push(`logged your sleep at ${sleepMatch[1]}h`);
-            if (shiftMatch) responseParts.push(`recorded ${shiftMatch[1]} shifts`);
-            if (hrvMatch) responseParts.push(`updated HRV to ${hrvMatch[1]}ms`);
-            
-            if (responseParts.length > 0) {
-              aiResponse = `I have ${responseParts.join(' and ')}. `;
-            } else {
-              aiResponse = `I noted your distress signals. `;
-            }
-            
             if (newRisk === 'Critical' || newRisk === 'High') {
-              aiResponse += "⚠️ Your fatigue markers are elevated. I have automatically forwarded this telemetry to the Medical Officer and Command Dashboard for review.";
+              aiResponse = "⚠️ Your fatigue markers are elevated. I have updated your dashboard and automatically forwarded this telemetry to the Medical Officer.";
             } else {
-              aiResponse += "Your metrics look acceptable, but please ensure you rest.";
+              aiResponse = "Your metrics look good. Your dashboard is updated. Have a safe day!";
             }
 
-            if (distressMatch && distressMatch[1].match(/(suicide|emergency|collapse)/i)) {
+            if (updatedP.stressScore > 80) {
               aiResponse = "🚨 CRITICAL SOS: Help is being dispatched immediately to your location. A Medical Officer has been notified.";
               showToast("CRITICAL SOS DISPATCHED", "error");
             }
             
+            nextStep = 3; // Done
             hasUpdates = true;
-            return updatedP;
+          } else {
+            // Done state fallback
+            aiResponse = "I have already updated your routine today. Let me know if you need anything else.";
           }
-          return p;
-        }));
-      }
 
+          return updatedP;
+        }
+        return p;
+      }));
+
+      setChatStep(nextStep);
       setChatMessages(prev => [
         ...prev,
         { sender: 'ai', text: aiResponse }
       ]);
       
-      if (hasUpdates) {
-        showToast("Telemetry synced with Medical Portal", "success");
+      if (hasUpdates && nextStep === 3) {
+        showToast("Telemetry completely synced with Medical Portal", "success");
       }
     }, 1500);
   };
@@ -1247,30 +1267,30 @@ Report Generated: ${new Date().toLocaleString()}`;
                   )}
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 pb-2">
-                  {[
-                    "Log Sleep (4 hours)",
-                    "Worked 7 Shifts",
-                    "HRV dropped to 35 bpm",
-                    "I am extremely exhausted",
-                    "Others..."
-                  ].map((opt, i) => (
-                    <button 
-                      key={i}
-                      type="button"
-                      onClick={() => {
-                        if (opt === "Others...") {
-                          document.getElementById('chatInput').focus();
-                        } else {
-                          handleSendMessage(null, opt);
-                        }
-                      }}
-                      className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-full text-[10px] transition border border-slate-700 text-left"
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
+                {chatStep < 3 && (
+                  <div className="flex flex-wrap gap-1.5 pb-2">
+                    {(
+                      chatStep === 0 ? ["< 4 hours", "5-6 hours", "7+ hours", "Others..."] :
+                      chatStep === 1 ? ["1-2 shifts", "3-4 shifts", "5+ shifts", "Others..."] :
+                      ["No, I feel fine", "Moderate fatigue", "Severe exhaustion (SOS)", "Others..."]
+                    ).map((opt, i) => (
+                      <button 
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          if (opt === "Others...") {
+                            document.getElementById('chatInput').focus();
+                          } else {
+                            handleSendMessage(null, opt);
+                          }
+                        }}
+                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-full text-[10px] transition border border-slate-700 text-left"
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <form onSubmit={e => handleSendMessage(e)} className="flex gap-1.5 pt-2 border-t border-slate-800">
                   <input 
@@ -1278,10 +1298,11 @@ Report Generated: ${new Date().toLocaleString()}`;
                     type="text" 
                     value={inputMessage}
                     onChange={e => setInputMessage(e.target.value)}
-                    placeholder="Type your feel or ask for rest..."
-                    className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 text-xs text-slate-200 focus:outline-none"
+                    placeholder={chatStep === 3 ? "Chat completed..." : "Type your response..."}
+                    disabled={chatStep === 3}
+                    className="flex-1 bg-slate-900 border border-slate-800 rounded px-2 text-xs text-slate-200 focus:outline-none disabled:opacity-50"
                   />
-                  <button type="submit" className="bg-orange-600 hover:bg-orange-500 text-white p-1.5 rounded">
+                  <button type="submit" disabled={chatStep === 3} className="bg-orange-600 hover:bg-orange-500 text-white p-1.5 rounded disabled:opacity-50">
                     <Send className="h-3.5 w-3.5" />
                   </button>
                 </form>
