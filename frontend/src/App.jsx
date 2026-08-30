@@ -204,20 +204,85 @@ export default function App() {
     e.preventDefault();
     if (!inputMessage.trim()) return;
 
-    const newMsgs = [...chatMessages, { sender: 'user', text: inputMessage }];
+    const userText = inputMessage;
+    const newMsgs = [...chatMessages, { sender: 'user', text: userText }];
     setChatMessages(newMsgs);
     setInputMessage('');
     setIsAITyping(true);
 
     setTimeout(() => {
       setIsAITyping(false);
+      let aiResponse = "Thank you for sharing. Based on your inputs, your fatigue markers are stable. Remember to stay hydrated.";
+      let hasUpdates = false;
+
+      // Simple NLP Regex extraction
+      const sleepMatch = userText.match(/(?:sleep|slept).*?(\d+(?:\.\d+)?)/i);
+      const shiftMatch = userText.match(/(?:shift|duty).*?(\d+)/i);
+      const hrvMatch = userText.match(/(?:hrv|heart|bpm).*?(\d+)/i);
+      const distressMatch = userText.match(/(stress|tired|exhausted|suicide|emergency|help|collapse|pain)/i);
+
+      if (sleepMatch || shiftMatch || hrvMatch || distressMatch) {
+        setPersonnelList(prev => prev.map(p => {
+          if (p.id === currentUser?.id) {
+            let updatedP = { ...p };
+            
+            if (sleepMatch) updatedP.sleepHours = parseFloat(sleepMatch[1]);
+            if (shiftMatch) updatedP.consecutiveShifts = parseInt(shiftMatch[1], 10);
+            if (hrvMatch) updatedP.hrv = parseInt(hrvMatch[1], 10);
+            if (distressMatch) updatedP.stressScore = Math.min(100, updatedP.stressScore + 30);
+            
+            // Recalculate Risk
+            let newRisk = 'Low';
+            if (updatedP.sleepHours < 4.5 || updatedP.hrv < 25 || updatedP.consecutiveShifts > 6 || distressMatch) {
+              newRisk = 'Critical';
+              updatedP.burnoutProb = Math.min(99, Math.max(85, updatedP.burnoutProb + 25));
+            } else if (updatedP.sleepHours < 6.0 || updatedP.hrv < 45 || updatedP.stressScore > 75) {
+              newRisk = 'High';
+              updatedP.burnoutProb = Math.min(99, Math.max(65, updatedP.burnoutProb + 15));
+            } else if (updatedP.sleepHours <= 7.0 || updatedP.hrv < 55) {
+              newRisk = 'Moderate';
+            }
+            
+            updatedP.riskLevel = newRisk;
+            
+            // Generate AI Response based on updates
+            let responseParts = [];
+            if (sleepMatch) responseParts.push(`logged your sleep at ${sleepMatch[1]}h`);
+            if (shiftMatch) responseParts.push(`recorded ${shiftMatch[1]} shifts`);
+            if (hrvMatch) responseParts.push(`updated HRV to ${hrvMatch[1]}ms`);
+            
+            if (responseParts.length > 0) {
+              aiResponse = `I have ${responseParts.join(' and ')}. `;
+            } else {
+              aiResponse = `I noted your distress signals. `;
+            }
+            
+            if (newRisk === 'Critical' || newRisk === 'High') {
+              aiResponse += "⚠️ Your fatigue markers are elevated. I have automatically forwarded this telemetry to the Medical Officer and Command Dashboard for review.";
+            } else {
+              aiResponse += "Your metrics look acceptable, but please ensure you rest.";
+            }
+
+            if (distressMatch && distressMatch[1].match(/(suicide|emergency|collapse)/i)) {
+              aiResponse = "🚨 CRITICAL SOS: Help is being dispatched immediately to your location. A Medical Officer has been notified.";
+              showToast("CRITICAL SOS DISPATCHED", "error");
+            }
+            
+            hasUpdates = true;
+            return updatedP;
+          }
+          return p;
+        }));
+      }
+
       setChatMessages(prev => [
         ...prev,
-        { 
-          sender: 'ai', 
-          text: 'Thank you for sharing. Based on your inputs, your fatigue markers are slightly elevated. I recommend a 10-minute deep breathing exercise before sleep. Would you like to log a confidential request to the Medical Officer?' 
-        }
+        { sender: 'ai', text: aiResponse }
       ]);
+      
+      if (hasUpdates) {
+        showToast("Telemetry synced with Medical Portal", "success");
+      }
     }, 1500);
   };
 
