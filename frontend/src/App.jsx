@@ -200,14 +200,14 @@ export default function App() {
     }, 800);
   };
 
-  const handleSendMessage = (e) => {
-    e.preventDefault();
-    if (!inputMessage.trim()) return;
+  const handleSendMessage = (e, explicitText = null) => {
+    if (e) e.preventDefault();
+    const userText = explicitText || inputMessage;
+    if (!userText.trim()) return;
 
-    const userText = inputMessage;
     const newMsgs = [...chatMessages, { sender: 'user', text: userText }];
     setChatMessages(newMsgs);
-    setInputMessage('');
+    if (!explicitText) setInputMessage('');
     setIsAITyping(true);
 
     setTimeout(() => {
@@ -1246,8 +1246,35 @@ Report Generated: ${new Date().toLocaleString()}`;
                     </div>
                   )}
                 </div>
-                <form onSubmit={handleSendMessage} className="flex gap-1.5 pt-2 border-t border-slate-800">
+
+                <div className="flex flex-wrap gap-1.5 pb-2">
+                  {[
+                    "Log Sleep (4 hours)",
+                    "Worked 7 Shifts",
+                    "HRV dropped to 35 bpm",
+                    "I am extremely exhausted",
+                    "Others..."
+                  ].map((opt, i) => (
+                    <button 
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        if (opt === "Others...") {
+                          document.getElementById('chatInput').focus();
+                        } else {
+                          handleSendMessage(null, opt);
+                        }
+                      }}
+                      className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-full text-[10px] transition border border-slate-700 text-left"
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+
+                <form onSubmit={e => handleSendMessage(e)} className="flex gap-1.5 pt-2 border-t border-slate-800">
                   <input 
+                    id="chatInput"
                     type="text" 
                     value={inputMessage}
                     onChange={e => setInputMessage(e.target.value)}
