@@ -13,35 +13,59 @@ export default function ModelAnalyticsHub() {
   const [sleepHours, setSleepHours] = useState(6.5);
   const [consecutiveShifts, setConsecutiveShifts] = useState(4);
   const [hrv, setHrv] = useState(45);
+  const [stressLevel, setStressLevel] = useState(5);
   const [simulatedRisk, setSimulatedRisk] = useState('Low');
   const [confidence, setConfidence] = useState(94.2);
   const [threshold, setThreshold] = useState(0.50);
+  const [shap, setShap] = useState({ sleep: 34, hrv: 21, shifts: -12 });
 
   const handleReset = () => {
     setSleepHours(6.5);
     setConsecutiveShifts(4);
     setHrv(45);
+    setStressLevel(5);
     setThreshold(0.50);
   };
 
+  const setPreset = (type) => {
+    if (type === 'normal') {
+      setSleepHours(8.0); setHrv(65); setConsecutiveShifts(1); setStressLevel(2);
+    } else if (type === 'moderate') {
+      setSleepHours(5.5); setHrv(38); setConsecutiveShifts(4); setStressLevel(6);
+    } else if (type === 'critical') {
+      setSleepHours(3.5); setHrv(22); setConsecutiveShifts(8); setStressLevel(9);
+    }
+  };
+
   useEffect(() => {
-    let baseConf = 95;
+    let baseConf = 96;
     let risk = 'Low';
 
-    if (sleepHours < 4 && consecutiveShifts > 6) {
+    if (sleepHours < 4.5 || hrv < 25 || consecutiveShifts > 6 || stressLevel >= 8) {
       risk = 'Critical';
       baseConf -= 38; 
-    } else if (sleepHours < 5.5 || hrv < 35) {
+    } else if (sleepHours < 6.0 || hrv < 45 || stressLevel >= 5) {
       risk = 'High';
       baseConf -= 18;
-    } else if (sleepHours <= 6.5) {
+    } else if (sleepHours <= 7.0 || hrv < 55) {
       risk = 'Moderate';
       baseConf -= 5;
     }
 
     setSimulatedRisk(risk);
-    setConfidence(Math.max(45, baseConf + (Math.random() * 2 - 1))); 
-  }, [sleepHours, consecutiveShifts, hrv]);
+    setConfidence(Math.max(42, baseConf + (Math.random() * 2 - 1))); 
+
+    // Calculate dynamic SHAP based on inputs
+    const sleepImpact = Math.min(85, Math.max(5, Math.round((8 - sleepHours) * 12)));
+    const hrvImpact = Math.min(75, Math.max(5, Math.round((65 - hrv) * 0.8)));
+    const shiftImpact = Math.min(60, Math.max(-40, Math.round((consecutiveShifts - 3) * 8)));
+    
+    setShap({
+      sleep: sleepImpact,
+      hrv: hrvImpact,
+      shifts: shiftImpact
+    });
+  }, [sleepHours, consecutiveShifts, hrv, stressLevel]);
 
   const baseNegatives = 12293;
   const basePositives = 8198;
@@ -168,11 +192,29 @@ export default function ModelAnalyticsHub() {
             <div className="bg-[#111a2e] border border-slate-800 rounded-xl p-5 shadow-xl relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[#06b6d4] to-[#10b981]"></div>
               
-              <h2 className="text-sm font-semibold text-white mb-6 flex items-center gap-2">
-                <Activity className="h-4 w-4 text-[#06b6d4]" /> Real-Time What-If Sandbox
-              </h2>
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-[#06b6d4]" /> Real-Time What-If Sandbox
+                </h2>
+              </div>
+
+              {/* Quick Presets for Live Demo */}
+              <div className="mb-6">
+                <span className="text-[10px] text-slate-500 font-mono mb-2 block uppercase">Live Demo Presets</span>
+                <div className="grid grid-cols-3 gap-2">
+                  <button onClick={() => setPreset('normal')} className="px-2 py-1.5 bg-[#10b981]/10 hover:bg-[#10b981]/20 border border-[#10b981]/30 rounded text-[10px] font-mono text-[#10b981] transition-colors">
+                    Rest/Normal
+                  </button>
+                  <button onClick={() => setPreset('moderate')} className="px-2 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded text-[10px] font-mono text-amber-400 transition-colors">
+                    Fatigued
+                  </button>
+                  <button onClick={() => setPreset('critical')} className="px-2 py-1.5 bg-[#ef4444]/10 hover:bg-[#ef4444]/20 border border-[#ef4444]/30 rounded text-[10px] font-mono text-[#ef4444] transition-colors">
+                    Overworked
+                  </button>
+                </div>
+              </div>
               
-              <div className="space-y-6">
+              <div className="space-y-5">
                 <div>
                   <div className="flex justify-between text-xs mb-2">
                     <span className="text-slate-400">Sleep Hours (24h)</span>
@@ -196,6 +238,14 @@ export default function ModelAnalyticsHub() {
                   </div>
                   <input type="range" min="1" max="14" step="1" value={consecutiveShifts} onChange={(e) => setConsecutiveShifts(parseInt(e.target.value))} className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-purple-500" />
                 </div>
+
+                <div>
+                  <div className="flex justify-between text-xs mb-2">
+                    <span className="text-slate-400">Self-Reported Stress</span>
+                    <span className="font-mono text-rose-400 bg-rose-400/10 px-2 py-0.5 rounded">{stressLevel}/10</span>
+                  </div>
+                  <input type="range" min="1" max="10" step="1" value={stressLevel} onChange={(e) => setStressLevel(parseInt(e.target.value))} className="w-full h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-rose-500" />
+                </div>
               </div>
 
               <div className="mt-8 pt-6 border-t border-slate-800 space-y-4">
@@ -203,7 +253,7 @@ export default function ModelAnalyticsHub() {
                   <span className="text-xs text-slate-400 uppercase tracking-wider">Predicted Risk</span>
                   <span className={`text-xl font-mono font-bold ${
                     simulatedRisk === 'Critical' ? 'text-[#ef4444]' :
-                    simulatedRisk === 'High' ? 'text-orange-400' :
+                    simulatedRisk === 'High' ? 'text-amber-400' :
                     simulatedRisk === 'Moderate' ? 'text-amber-400' : 'text-[#10b981]'
                   } drop-shadow-[0_0_8px_rgba(currentColor,0.5)]`}>{simulatedRisk.toUpperCase()}</span>
                 </div>
@@ -232,23 +282,41 @@ export default function ModelAnalyticsHub() {
                   <div>
                     <div className="flex justify-between text-[10px] font-mono mb-1">
                       <span className="text-slate-400">Sleep/Duty Ratio</span>
-                      <span className="text-[#ef4444]">+34%</span>
+                      <span className={`${shap.sleep > 0 ? 'text-[#ef4444]' : 'text-[#10b981]'}`}>{shap.sleep > 0 ? '+' : ''}{shap.sleep}%</span>
                     </div>
-                    <div className="h-1 w-full bg-slate-800 rounded"><div className="h-full bg-[#ef4444]" style={{width: '34%'}}></div></div>
+                    <div className="h-1 w-full bg-slate-800 rounded flex items-center">
+                      {shap.sleep > 0 ? (
+                        <div className="h-full bg-[#ef4444] transition-all duration-500" style={{width: `${Math.abs(shap.sleep)}%`}}></div>
+                      ) : (
+                        <div className="h-full bg-[#10b981] transition-all duration-500 ml-auto" style={{width: `${Math.abs(shap.sleep)}%`}}></div>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <div className="flex justify-between text-[10px] font-mono mb-1">
                       <span className="text-slate-400">HRV Anomaly</span>
-                      <span className="text-amber-400">+21%</span>
+                      <span className={`${shap.hrv > 0 ? 'text-amber-400' : 'text-[#10b981]'}`}>{shap.hrv > 0 ? '+' : ''}{shap.hrv}%</span>
                     </div>
-                    <div className="h-1 w-full bg-slate-800 rounded"><div className="h-full bg-amber-400" style={{width: '21%'}}></div></div>
+                    <div className="h-1 w-full bg-slate-800 rounded flex items-center">
+                      {shap.hrv > 0 ? (
+                        <div className="h-full bg-amber-400 transition-all duration-500" style={{width: `${Math.abs(shap.hrv)}%`}}></div>
+                      ) : (
+                        <div className="h-full bg-[#10b981] transition-all duration-500 ml-auto" style={{width: `${Math.abs(shap.hrv)}%`}}></div>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <div className="flex justify-between text-[10px] font-mono mb-1">
-                      <span className="text-slate-400">Shift Mitigation</span>
-                      <span className="text-[#10b981]">-12%</span>
+                      <span className="text-slate-400">Shift Pattern</span>
+                      <span className={`${shap.shifts > 0 ? 'text-[#ef4444]' : 'text-[#10b981]'}`}>{shap.shifts > 0 ? '+' : ''}{shap.shifts}%</span>
                     </div>
-                    <div className="h-1 w-full bg-slate-800 rounded flex justify-end"><div className="h-full bg-[#10b981]" style={{width: '12%'}}></div></div>
+                    <div className="h-1 w-full bg-slate-800 rounded flex items-center">
+                      {shap.shifts > 0 ? (
+                        <div className="h-full bg-[#ef4444] transition-all duration-500" style={{width: `${Math.abs(shap.shifts)}%`}}></div>
+                      ) : (
+                        <div className="h-full bg-[#10b981] transition-all duration-500 ml-auto" style={{width: `${Math.abs(shap.shifts)}%`}}></div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
