@@ -72,12 +72,15 @@ const generateMockPersonnel = () => {
 let INITIAL_DATA = [];
 try {
   const saved = localStorage.getItem('sankalp_personnel');
-  if (saved) {
-    INITIAL_DATA = JSON.parse(saved);
-  } else {
-    INITIAL_DATA = generateMockPersonnel();
-    localStorage.setItem('sankalp_personnel', JSON.stringify(INITIAL_DATA));
-  }
+  INITIAL_DATA = (() => {
+    const data = saved ? JSON.parse(saved) : generateMockPersonnel();
+    // Ensure the offline mock user exists so the Chatbot can update them
+    if (data.length > 0 && !data.find(p => p.id === 'shubhadas')) {
+      data[0].id = 'shubhadas';
+      data[0].name = 'Shubha Das';
+    }
+    return data;
+  })();
 } catch (e) {
   INITIAL_DATA = generateMockPersonnel();
 }
