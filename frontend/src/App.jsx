@@ -1077,6 +1077,7 @@ Report Generated: ${new Date().toLocaleString()}`;
             <Lock className="h-3.5 w-3.5" /> Sign Out
           </button>
         </div>
+        </div>
       </header>
 
       {/* --- MAIN PORTAL CONTAINER --- */}

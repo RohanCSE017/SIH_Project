@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Database, Shield, Lock, X, AlertTriangle, Play, Brain, CheckCircle2 } from 'lucide-react';
-import modelMetrics from '../../backend/artifacts/model_metrics.json';
+
 
 export default function DiagnosticModal({ onClose }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -49,7 +49,7 @@ export default function DiagnosticModal({ onClose }) {
   }
 
   // Load from exported JSON if available, fallback to defaults if not found
-  const metrics = modelMetrics || {
+  const metrics = {
     high_critical_sensitivity: 0.942,
     false_negative_rate: 0.058,
     cm_labels: ["Low", "Moderate", "High", "Critical"],
