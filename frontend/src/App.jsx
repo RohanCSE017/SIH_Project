@@ -1036,8 +1036,7 @@ Report Generated: ${new Date().toLocaleString()}`;
 
           {/* Navigation / Role Switcher - RESTRICTED BY RBAC */}
           <div className="flex items-center gap-1 bg-slate-950 p-1 border border-slate-800 rounded-lg">
-          {(currentUser.role === "developer" ||
-            currentUser.role === "managing_agent") && (
+          {currentUser.role === "developer" && (
             <>
               <button
                 onClick={() => setActivePortal("command")}
@@ -1046,18 +1045,20 @@ Report Generated: ${new Date().toLocaleString()}`;
                 <LayoutDashboard className="h-3.5 w-3.5" /> Command Dashboard
               </button>
               <button
-                onClick={() => setActivePortal("medical")}
-                className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition ${activePortal === "medical" ? "bg-emerald-600 text-white shadow" : "text-slate-400 hover:text-slate-200"}`}
-              >
-                <Stethoscope className="h-3.5 w-3.5" /> Medical Portal
-              </button>
-              <button
                 onClick={() => setActivePortal("admin")}
                 className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition ${activePortal === "admin" ? "bg-blue-600 text-white shadow" : "text-slate-400 hover:text-slate-200"}`}
               >
                 <Database className="h-3.5 w-3.5" /> Confidence Sandbox
               </button>
             </>
+          )}
+          {currentUser.role === "managing_agent" && (
+            <button
+              onClick={() => setActivePortal("medical")}
+              className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition bg-emerald-600 text-white shadow`}
+            >
+              <Stethoscope className="h-3.5 w-3.5" /> Medical Portal
+            </button>
           )}
 
           {currentUser.role === "personnel" && (
@@ -1086,8 +1087,7 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* 1. COMMANDING OFFICER DASHBOARD                           */}
         {/* ========================================================= */}
         {activePortal === "command" &&
-          (currentUser.role === "developer" ||
-            currentUser.role === "managing_agent") && (
+          currentUser.role === "developer" && (
             <div className="space-y-6">
               {/* Top Stat Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1662,8 +1662,7 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* 2. MEDICAL WELFARE PORTAL (Clinical Dashboard)            */}
         {/* ========================================================= */}
         {activePortal === "medical" &&
-          (currentUser.role === "developer" ||
-            currentUser.role === "managing_agent") && (
+          currentUser.role === "managing_agent" && (
             <div className="animate-fade-in space-y-6">
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
                 <div>
@@ -2094,8 +2093,7 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* 4. ML ADMIN / DEBUG DASHBOARD                             */}
         {/* ========================================================= */}
         {activePortal === "admin" &&
-          (currentUser.role === "developer" ||
-            currentUser.role === "managing_agent") && (
+          currentUser.role === "developer" && (
             <div className="p-6">
               <h2 className="text-xl font-bold mb-4">Admin Dashboard</h2>
               <p className="text-slate-400 mb-6">Welcome to the central command settings.</p>
