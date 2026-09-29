@@ -97,7 +97,8 @@ def train_risk_model(X, y, preprocessor, num_feats, cat_feats):
     importances = classifier.feature_importances_
     
     # Get feature names from preprocessor
-    cat_encoder = preprocessor.named_transformers_['cat']
+    fitted_preprocessor = best_pipeline.named_steps['preprocessor']
+    cat_encoder = fitted_preprocessor.named_transformers_['cat']
     cat_feature_names = cat_encoder.get_feature_names_out(cat_feats).tolist()
     feature_names = num_feats + cat_feature_names
     
