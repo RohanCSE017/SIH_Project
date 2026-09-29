@@ -1,19 +1,24 @@
-# SANKALP: ML Methodology & Compliance Framework
+# SANKALP Diagnostic Methodology & Validation Plan
 
-## 1. Clinical & Operational Foundations
-The predictive algorithms driving the SANKALP triage engine are strictly grounded in validated military and clinical occupational health frameworks:
+## 1. Underlying Frameworks & Literature
+The SANKALP Predictive Personnel Stress and Welfare Monitoring System builds upon established military and clinical frameworks for fatigue and risk scoring:
 
-*   **PHQ-9 (Patient Health Questionnaire):** The standard metric utilized for baseline depressive triage. Our ML classifier correlates PHQ-9 sub-scores against real-time operational tempo. (Kroenke, K., Spitzer, R. L., & Williams, J. B., 2001. *The PHQ-9: validity of a brief depression severity measure.* Journal of General Internal Medicine).
-*   **Aviation Fatigue Modeling:** Shift-work and sleep-deprivation multipliers are adapted from military aviation fatigue studies to penalize cognitive readiness when sleep-to-duty ratios drop below critical thresholds. (Caldwell, J. A., et al., 2009. *Fatigue countermeasures in aviation.* Aviation, Space, and Environmental Medicine).
-*   **HRV & Sympathetic Tone:** Heart Rate Variability (SDNN) dropping alongside elevated Resting Heart Rate (RHR) acts as a primary physiological marker for acute operational burnout and autonomic nervous system dysregulation.
+1. **PHQ-9 (Patient Health Questionnaire-9)**: Used for baselining mental welfare and detecting severe psychological exhaustion.
+2. **Caldwell et al. (Military Aviation Fatigue)**: Establishes the relationship between consecutive duty hours, circadian rhythm disruptions (night shifts), and acute cognitive fatigue.
+3. **Heart Rate Variability (HRV - SDNN)**: A well-documented biometric marker for physiological stress. The system relies on the ratio of HRV to Resting Heart Rate (RHR) as a leading indicator of burnout probability.
 
-## 2. Model Architecture & Data Synthesization
-Due to strict data privacy constraints and the air-gapped nature of frontier deployments, this specific instance of SANKALP utilizes **synthetic datasets** seeded via deterministic generation scripts (`generate_synthetic_dataset.py`). 
+## 2. Model Training Protocol
+- **Data Source**: The model is currently trained on a purely **synthetic dataset** generated to mimic real-world distribution of uniformed forces telemetry.
+- **Classification Engine**: A LightGBM Classifier ensemble utilizing stratified k-fold cross-validation.
+- **Random Seed**: Fixed to `seed=42` to ensure deterministic, reproducible training pipelines across edge nodes.
 
-*   **Algorithm:** LightGBM & Scikit-Learn ensemble.
-*   **Validation:** 5-Fold Stratified Cross-Validation on the synthetic set (Random Seed: 42).
-*   **Target Metric:** We optimize strictly for **High/Critical Recall (Sensitivity) > 90%**, rather than raw accuracy. In military triage, a False Positive (sending an officer for extra rest) is operationally acceptable; a False Negative (missing a critical breakdown) is catastrophic. Our False Negative Rate target is strictly capped below 4.1%.
+## 3. Strict Scope & Usage Guidelines (Commanding Officers)
+**THIS IS A NON-DIAGNOSTIC WELFARE DECISION-SUPPORT TOOL.**
+- Predictions (Low, Moderate, High, Critical) are solely meant to trigger proactive welfare interventions (e.g., Mandatory Rest, Shift Adjustment, Clinical Referrals).
+- Output from SANKALP **MUST NEVER** be used for disciplinary actions or career progression decisions.
+- SANKALP operates independently of official HR and medical service records.
 
-## 3. Human-in-the-Loop & DPDP Governance
-**This system is explicitly a Decision Support Tool.**
-It does not diagnose medical conditions. All "Critical Risk" flags act solely as prioritization alerts for human Medical Officers. Output metrics are firewalled via RBAC, ensuring commanding officers cannot view physiological raw data, protecting personnel from stigma while remaining fully compliant with India's DPDP Act (2023).
+## 4. Future Validation Plan
+Before active deployment on live personnel:
+1. **Pilot Phase**: Validate predictions against real biometric telemetry with a small, informed volunteer battalion (N=100) under the supervision of a licensed Unit Medical Officer.
+2. **Calibration**: Adjust the model thresholds to reduce False Negative Rates below 2.0% to ensure no critical personnel slip through the net.

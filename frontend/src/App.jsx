@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { getOfflineQueueCount, syncOfflineQueue } from "./lib/OfflineEngine.js";
+import DiagnosticModal from "./components/DiagnosticModal.jsx";
 import {
   Shield,
   AlertTriangle,
@@ -14,6 +16,7 @@ import {
   Lock,
   ChevronRight,
   TrendingUp,
+  TrendingDown,
   Calendar,
   CheckCircle2,
   MessageSquare,
@@ -45,7 +48,6 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import DiagnosticModal from "./components/DiagnosticModal";
 
 const UNITS = [
   "104 Bn CRPF",
@@ -145,6 +147,9 @@ const generateMockPersonnel = () => {
             : riskLevel === "Moderate"
               ? "Routine Counselling & HRV Monitoring"
               : "Maintain Standard Duty",
+      isPostLeaveWatch: Math.random() > 0.85,
+      leaveReturnDays: Math.floor(Math.random() * 30) + 1,
+      integrityWarning: Math.random() > 0.9,
     };
   });
 };
@@ -193,12 +198,49 @@ export default function App() {
   // Network / Edge Node State
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isSimulatedOffline, setIsSimulatedOffline] = useState(localStorage.getItem("sankalp_simulate_offline") === "true");
+  const [offlineQueueCount, setOfflineQueueCount] = useState(0);
+  const [showDiagnostic, setShowDiagnostic] = useState(false);
+  const [hasConsent, setHasConsent] = useState(false);
+
+  // Poll offline queue count
+  useEffect(() => {
+    let interval;
+    if (!isOnline || isSimulatedOffline) {
+      interval = setInterval(async () => {
+        const count = await getOfflineQueueCount("default-pin");
+        setOfflineQueueCount(count);
+      }, 2000);
+    }
+    return () => clearInterval(interval);
+  }, [isOnline, isSimulatedOffline]);
+
+  // Sync when online
+  useEffect(() => {
+    if (isOnline && !isSimulatedOffline) {
+      const sync = async () => {
+        const count = await getOfflineQueueCount("default-pin");
+        if (count > 0) {
+           showToast(`Syncing ${count} offline records to Command Panel...`, "warning");
+           const result = await syncOfflineQueue("default-pin", API_BASE_URL);
+           if (result.success > 0) {
+              showToast(`Successfully synced ${result.success} records.`, "success");
+           }
+           setOfflineQueueCount(0);
+        }
+      };
+      sync();
+    }
+  }, [isOnline, isSimulatedOffline]);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+    window.addEventListener("offline_queue_updated", async () => {
+       const count = await getOfflineQueueCount("default-pin");
+       setOfflineQueueCount(count);
+    });
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
@@ -346,6 +388,23 @@ export default function App() {
     };
   }, [personnelList]);
 
+  const handleApproveClearance = (id) => {
+    setPersonnelList((prev) =>
+      prev.map((p) => {
+        if (p.id === id) {
+          return {
+            ...p,
+            status: "Deployable",
+            recommendedAction: "Maintain Standard Duty",
+            riskLevel: "Low", // Assume they are fine now
+          };
+        }
+        return p;
+      })
+    );
+    showToast("Personnel cleared for active duty", "success");
+  };
+
   // Handle Quick Actions
   const handleAction = (id, actionType) => {
     setIsActionLoading(true);
@@ -357,6 +416,8 @@ export default function App() {
             if (actionType === "leave") {
               return {
                 ...p,
+                status: "Pending Clearance",
+                preInterventionStress: p.stressScore,
                 riskLevel: "Low",
                 stressScore: 25,
                 recommendedAction: "Granted 48h Mandatory Leave",
@@ -365,6 +426,8 @@ export default function App() {
             if (actionType === "reassign") {
               return {
                 ...p,
+                status: "Pending Clearance",
+                preInterventionStress: p.stressScore,
                 shift: "Light Admin Duty",
                 stressScore: Math.max(15, p.stressScore - 20),
               };
@@ -377,9 +440,9 @@ export default function App() {
       setIsActionLoading(false);
       showToast(
         actionType === "leave"
-          ? "48h Leave Granted Successfully"
-          : "Reassigned to Light Duty",
-        "success",
+          ? "48h Leave Granted. Sent to Medical for Clearance."
+          : "Reassigned. Sent to Medical for Clearance.",
+        "warning",
       );
     }, 800);
   };
@@ -597,7 +660,14 @@ export default function App() {
       }
 
       setChatStep(nextStep);
-      setChatMessages((prev) => [...prev, { sender: "ai", text: aiResponse }]);
+      let aiResponseHI = "";
+      if (aiResponse.includes("Jai Hind! How can I assist you further")) aiResponseHI = "जय हिन्द! मैं आपकी आगे कैसे सहायता कर सकता हूँ?";
+      else if (aiResponse.includes("Starting routine update")) aiResponseHI = 'रूटीन अपडेट शुरू हो रहा है। आपने कल रात कितने घंटे नींद ली?';
+      else if (aiResponse.includes("I am here to listen")) aiResponseHI = 'मैं यहाँ सुनने के लिए हूँ। आप अपने वर्तमान तनाव को कैसे वर्णित करेंगे?';
+      else if (aiResponse.includes("Please type the specific issue")) aiResponseHI = "कृपया अपनी समस्या टाइप करें।";
+      else if (aiResponse.includes("Telemetry submitted successfully!")) aiResponseHI = "डेटा सफलता पूर्वक जमा हो गया है! सुरक्षित रहें।";
+
+      setChatMessages((prev) => [...prev, { sender: "ai", text: aiResponse, textHI: aiResponseHI || aiResponse }]);
 
       if (hasUpdates) {
          const isOfflineSimulated = localStorage.getItem("sankalp_simulate_offline") === "true";
@@ -1018,21 +1088,33 @@ Report Generated: ${new Date().toLocaleString()}`;
 
         <div className="flex items-center gap-4">
           {/* Edge/Offline Mode Indicator */}
-          <button
-            onClick={toggleSimulatedOffline}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider border transition-all ${
-              (!isOnline || isSimulatedOffline)
-                ? "bg-amber-950/50 text-amber-500 border-amber-900 shadow-[0_0_10px_rgba(245,158,11,0.2)]"
-                : "bg-emerald-950/50 text-emerald-500 border-emerald-900"
-            }`}
-            title="Toggle Simulated Edge Mode"
-          >
-            <span className="relative flex h-2 w-2">
-              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${(!isOnline || isSimulatedOffline) ? "bg-amber-500" : "bg-emerald-500"}`}></span>
-              <span className={`relative inline-flex rounded-full h-2 w-2 ${(!isOnline || isSimulatedOffline) ? "bg-amber-500" : "bg-emerald-500"}`}></span>
-            </span>
-            {(!isOnline || isSimulatedOffline) ? "Edge Mode Active" : "Online Sync"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={toggleSimulatedOffline}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider border transition-all ${
+                (!isOnline || isSimulatedOffline)
+                  ? "bg-amber-950/50 text-amber-500 border-amber-900 shadow-[0_0_10px_rgba(245,158,11,0.2)]"
+                  : "bg-emerald-950/50 text-emerald-500 border-emerald-900"
+              }`}
+              title="Toggle Simulated Edge Mode"
+            >
+              <span className="relative flex h-2 w-2">
+                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${(!isOnline || isSimulatedOffline) ? "bg-amber-500" : "bg-emerald-500"}`}></span>
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${(!isOnline || isSimulatedOffline) ? "bg-amber-500" : "bg-emerald-500"}`}></span>
+              </span>
+              {(!isOnline || isSimulatedOffline) ? "Edge Mode Active" : "Online Sync"}
+            </button>
+            {(!isOnline || isSimulatedOffline) && offlineQueueCount > 0 && (
+              <span className="bg-amber-950 text-amber-400 border border-amber-800 px-2 py-1.5 rounded-full text-[10px] font-bold shadow-[0_0_8px_rgba(245,158,11,0.3)]">
+                Offline: {offlineQueueCount} queued
+              </span>
+            )}
+            {(!isOnline || isSimulatedOffline) && (
+              <span className="bg-slate-900 text-slate-400 border border-slate-700 px-2 py-1.5 rounded-full text-[9px] font-medium flex items-center gap-1" title="Data on this device is encrypted with AES-GCM">
+                <Lock className="h-3 w-3" /> Encrypted Local Queue
+              </span>
+            )}
+          </div>
 
           {/* Navigation / Role Switcher - RESTRICTED BY RBAC */}
           <div className="flex items-center gap-1 bg-slate-950 p-1 border border-slate-800 rounded-lg">
@@ -1551,16 +1633,21 @@ Report Generated: ${new Date().toLocaleString()}`;
                           >
                             <td className="p-3">
                               <div className="font-semibold text-slate-100">
-                                {person.name}
+                                {activePortal === "command" ? "[REDACTED DPDP]" : person.name}
                               </div>
                               <div className="text-[10px] text-slate-500">
-                                {person.rank} | ID: {person.id}
+                                {person.rank} | ID: {activePortal === "command" ? person.id.split('-').pop() : person.id}
                               </div>
                             </td>
                             <td className="p-3">
                               <div>{person.unit}</div>
-                              <div className="text-[10px] text-slate-400">
+                              <div className="text-[10px] text-slate-400 flex items-center gap-1">
                                 {person.shift}
+                                {person.integrityWarning && (
+                                  <span className="bg-rose-950/80 text-rose-400 px-1 rounded-sm border border-rose-900 flex items-center gap-0.5 ml-1" title="Self-Report vs Roster Mismatch">
+                                    <AlertTriangle className="h-2 w-2" /> Mismatch
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="p-3">
@@ -1577,19 +1664,28 @@ Report Generated: ${new Date().toLocaleString()}`;
                               </div>
                             </td>
                             <td className="p-3">
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border ${
-                                  person.riskLevel === "Critical"
-                                    ? "bg-rose-950/60 text-rose-400 border-rose-800"
-                                    : person.riskLevel === "High"
-                                      ? "bg-amber-950/60 text-amber-400 border-amber-800"
-                                      : person.riskLevel === "Moderate"
-                                        ? "bg-yellow-950/60 text-yellow-400 border-yellow-800"
-                                        : "bg-emerald-950/60 text-emerald-400 border-emerald-800"
-                                }`}
-                              >
-                                {person.riskLevel}
-                              </span>
+                              <div className="flex flex-col gap-1 items-start">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border ${
+                                    person.isPostLeaveWatch
+                                      ? "bg-purple-950/60 text-purple-400 border-purple-800 shadow-[0_0_8px_rgba(168,85,247,0.3)]"
+                                      : person.riskLevel === "Critical"
+                                        ? "bg-rose-950/60 text-rose-400 border-rose-800"
+                                        : person.riskLevel === "High"
+                                          ? "bg-amber-950/60 text-amber-400 border-amber-800"
+                                          : person.riskLevel === "Moderate"
+                                            ? "bg-yellow-950/60 text-yellow-400 border-yellow-800"
+                                            : "bg-emerald-950/60 text-emerald-400 border-emerald-800"
+                                  }`}
+                                >
+                                  {person.riskLevel}
+                                </span>
+                                {person.isPostLeaveWatch && (
+                                   <span className="text-[9px] bg-purple-950/40 text-purple-300 px-1.5 rounded-sm whitespace-nowrap border border-purple-900/50">
+                                     Post-Leave ({person.leaveReturnDays}/30)
+                                   </span>
+                                )}
+                              </div>
                               <div className="text-[10px] text-slate-500 mt-1">
                                 Conf: {person.confidenceScore}%
                               </div>
@@ -1707,6 +1803,11 @@ Report Generated: ${new Date().toLocaleString()}`;
                             <p className="text-xs text-slate-400">
                               {officer.rank} • {officer.unit}
                             </p>
+                            {officer.isPostLeaveWatch && (
+                               <span className="text-[9px] bg-purple-950/50 text-purple-300 px-1.5 rounded-sm whitespace-nowrap mt-1 inline-block border border-purple-900/50">
+                                 Post-Leave Watch ({officer.leaveReturnDays}/30)
+                               </span>
+                            )}
                           </div>
                           <span className="bg-rose-950 text-rose-400 border border-rose-800 text-[10px] px-2 py-0.5 rounded font-medium">
                             {officer.burnoutProb}% Burnout Prob
@@ -1776,6 +1877,51 @@ Report Generated: ${new Date().toLocaleString()}`;
                       </div>
                     </div>
                   ))}
+              </div>
+
+              {/* PENDING CLEARANCES SECTION */}
+              <div className="mt-8">
+                <h3 className="text-xl font-bold text-white mb-4 border-b border-slate-800 pb-2 flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-purple-400" />
+                  Closed-Loop Intervention: Pending Clearances
+                </h3>
+                {personnelList.filter((p) => p.status === "Pending Clearance").length === 0 ? (
+                  <p className="text-slate-500 text-sm italic">No personnel currently pending medical clearance.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {personnelList
+                      .filter((p) => p.status === "Pending Clearance")
+                      .map((officer) => {
+                        const delta = officer.preInterventionStress ? (officer.preInterventionStress - officer.stressScore) : 0;
+                        return (
+                          <div key={officer.id} className="bg-slate-900 border border-slate-700/50 p-4 rounded-xl flex items-center justify-between">
+                            <div>
+                              <h4 className="font-bold text-slate-200">{officer.name}</h4>
+                              <p className="text-xs text-slate-400">{officer.rank} • {officer.unit}</p>
+                              
+                              <div className="mt-2 flex items-center gap-3 text-xs">
+                                <span className="bg-slate-950 px-2 py-1 rounded text-slate-300 border border-slate-800">
+                                  Current Stress: <strong className="text-emerald-400">{officer.stressScore}</strong>
+                                </span>
+                                {delta > 0 && (
+                                  <span className="text-emerald-400 flex items-center gap-0.5">
+                                    <TrendingDown className="h-3 w-3" />
+                                    Improved by {delta} pts
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => handleApproveClearance(officer.id)}
+                              className="bg-purple-600 hover:bg-purple-500 text-white text-xs px-3 py-2 rounded-lg font-semibold transition"
+                            >
+                              Approve Return
+                            </button>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1970,7 +2116,22 @@ Report Generated: ${new Date().toLocaleString()}`;
                   </div>
 
                   {chatStep !== 99 && (
-                    <div className="flex flex-wrap gap-1.5 pb-2">
+                    <div className="flex flex-col gap-2 pb-2">
+                      {(chatStep === 12 || chatStep === 21 || chatStep === 31) && (
+                        <div className="bg-slate-900 border border-slate-700 p-2 rounded flex items-start gap-2 mb-1">
+                          <input 
+                            type="checkbox" 
+                            id="consentCheck" 
+                            checked={hasConsent} 
+                            onChange={(e) => setHasConsent(e.target.checked)} 
+                            className="mt-0.5 accent-emerald-500" 
+                          />
+                          <label htmlFor="consentCheck" className="text-[9px] text-slate-400 leading-tight">
+                            <strong className="text-emerald-400">DPDP Act Consent:</strong> I voluntarily consent to sharing this telemetry data with the Command Medical Panel for welfare evaluation. I understand my data is k-anonymized to standard officers.
+                          </label>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap gap-1.5">
                       {(chatStep === 0
                         ? [] // User must type Hi
                         : chatStep === 1
@@ -2019,6 +2180,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                         <button
                           key={i}
                           type="button"
+                          disabled={(chatStep === 12 || chatStep === 21 || chatStep === 31) && opt === "Submit to Welfare Panel" && !hasConsent}
                           onClick={() => {
                             if (opt === "Others...") {
                               document.getElementById("chatInput").focus();
@@ -2026,7 +2188,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                               handleSendMessage(null, opt);
                             }
                           }}
-                          className={`${(chatStep === 12 || chatStep === 21 || chatStep === 31) && opt === "Submit to Welfare Panel" ? "bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 font-semibold" : "bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"} px-2 py-1 rounded-full text-[10px] transition border text-left flex items-center gap-1`}
+                          className={`${(chatStep === 12 || chatStep === 21 || chatStep === 31) && opt === "Submit to Welfare Panel" ? "bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500 font-semibold disabled:opacity-50 disabled:cursor-not-allowed" : "bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"} px-2 py-1 rounded-full text-[10px] transition border text-left flex items-center gap-1`}
                         >
                           {(chatStep === 12 ||
                             chatStep === 21 ||
@@ -2037,6 +2199,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                           {opt}
                         </button>
                       ))}
+                      </div>
                     </div>
                   )}
                   {chatStep === 99 && (
@@ -2326,6 +2489,19 @@ Report Generated: ${new Date().toLocaleString()}`;
           </div>
         </div>
       )}
+
+      {/* Hidden System Diagnostic Footer - strictly RBAC gated */}
+      {(activePortal === "medical" || activePortal === "admin") && (
+        <div className="bg-slate-950 border-t border-slate-900 py-2 px-4 flex justify-center">
+          <button 
+            onClick={() => setShowDiagnostic(true)}
+            className="text-[10px] text-slate-600 hover:text-slate-400 font-mono transition flex items-center gap-1"
+          >
+            [ ⚙ System Diagnostic & Model Audit ]
+          </button>
+        </div>
+      )}
+      {showDiagnostic && <DiagnosticModal onClose={() => setShowDiagnostic(false)} />}
 
       {/* Global Hackathon Toast Notification System */}
       {toast && (
