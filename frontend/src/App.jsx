@@ -45,7 +45,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import ModelAnalyticsHub from "./pages/ModelAnalyticsHub";
+import DiagnosticModal from "./components/DiagnosticModal";
 
 const UNITS = [
   "104 Bn CRPF",
@@ -190,6 +190,65 @@ export default function App() {
   ]);
   const [inputMessage, setInputMessage] = useState("");
   const [chatStep, setChatStep] = useState(0);
+  // Network / Edge Node State
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [isSimulatedOffline, setIsSimulatedOffline] = useState(localStorage.getItem("sankalp_simulate_offline") === "true");
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
+  const toggleSimulatedOffline = () => {
+    const newState = !isSimulatedOffline;
+    setIsSimulatedOffline(newState);
+    localStorage.setItem("sankalp_simulate_offline", newState.toString());
+    showToast(newState ? "Edge Mode Activated: Disconnected from Cloud" : "Cloud Sync Restored", newState ? "warning" : "success");
+  };
+
+  // Medical Portal Simulation States
+  const [simulationParams, setSimulationParams] = useState({ restHours: 0, workloadReduction: 0 });
+  const [simulationResult, setSimulationResult] = useState(null);
+  const [isSimulating, setIsSimulating] = useState(false);
+
+  // Reset simulation when modal closes/changes
+  useEffect(() => {
+    setSimulationParams({ restHours: 0, workloadReduction: 0 });
+    setSimulationResult(null);
+  }, [activeOfficerModal]);
+
+  const handleSimulate = async () => {
+    if (!activeOfficerModal) return;
+    setIsSimulating(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/command/simulate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          personnel_id: activeOfficerModal.id,
+          rest_hours: simulationParams.restHours,
+          workload_reduction: simulationParams.workloadReduction
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSimulationResult(data);
+      } else {
+        showToast("Simulation failed to execute", "error");
+      }
+    } catch (err) {
+      console.warn("Simulation failed", err);
+      showToast("Simulation endpoint unreachable (offline)", "error");
+    } finally {
+      setIsSimulating(false);
+    }
+  };
 
   // Hackathon Polish States
   const [toast, setToast] = useState(null); // { message, type }
@@ -200,6 +259,7 @@ export default function App() {
   const [commandTab, setCommandTab] = useState("roster");
   const [accessRequests, setAccessRequests] = useState([]);
   const [showDebugModal, setShowDebugModal] = useState(false);
+  const [showDiagnosticModal, setShowDiagnosticModal] = useState(false);
   const [liveLogs, setLiveLogs] = useState([]);
 
   // Generate initial live logs
@@ -518,6 +578,16 @@ export default function App() {
                     " 🚨 CRITICAL SOS: Help is being dispatched immediately to your location. A Medical Officer has been notified.";
                   showToast("CRITICAL SOS DISPATCHED", "error");
                 }
+                
+                // TRUE OFFLINE MODE: Save to Queue if simulated offline or actually offline
+                const isOfflineSimulated = localStorage.getItem("sankalp_simulate_offline") === "true";
+                if (!navigator.onLine || isOfflineSimulated) {
+                    import("./lib/OfflineEngine.js").then((mod) => {
+                       mod.saveToOfflineQueue("default-pin", "/predict/risk", updatedP);
+                       window.dispatchEvent(new Event("offline_queue_updated"));
+                    });
+                    aiResponse += " [Saved to Secure Offline Queue]";
+                }
               }
               return updatedP;
             }
@@ -530,7 +600,12 @@ export default function App() {
       setChatMessages((prev) => [...prev, { sender: "ai", text: aiResponse }]);
 
       if (hasUpdates) {
-        showToast("Telemetry completely synced with Medical Portal", "success");
+         const isOfflineSimulated = localStorage.getItem("sankalp_simulate_offline") === "true";
+         if (!navigator.onLine || isOfflineSimulated) {
+           showToast("Telemetry saved to Offline Queue", "warning");
+         } else {
+           showToast("Telemetry completely synced with Medical Portal", "success");
+         }
       }
     }, 1500);
   };
@@ -931,6 +1006,9 @@ Report Generated: ${new Date().toLocaleString()}`;
               <span className="text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800 px-1.5 py-0.2 rounded font-mono">
                 SIH-2026
               </span>
+              <span className="text-[10px] bg-rose-950 text-rose-400 border border-rose-800 px-1.5 py-0.2 rounded font-mono uppercase font-bold animate-pulse">
+                Synthetic Data Only
+              </span>
             </div>
             <h1 className="text-sm font-semibold tracking-wide text-slate-100">
               SANKALP: Predictive Personnel Welfare & Stress System
@@ -938,8 +1016,26 @@ Report Generated: ${new Date().toLocaleString()}`;
           </div>
         </div>
 
-        {/* Navigation / Role Switcher - RESTRICTED BY RBAC */}
-        <div className="flex items-center gap-1 bg-slate-950 p-1 border border-slate-800 rounded-lg">
+        <div className="flex items-center gap-4">
+          {/* Edge/Offline Mode Indicator */}
+          <button
+            onClick={toggleSimulatedOffline}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider border transition-all ${
+              (!isOnline || isSimulatedOffline)
+                ? "bg-amber-950/50 text-amber-500 border-amber-900 shadow-[0_0_10px_rgba(245,158,11,0.2)]"
+                : "bg-emerald-950/50 text-emerald-500 border-emerald-900"
+            }`}
+            title="Toggle Simulated Edge Mode"
+          >
+            <span className="relative flex h-2 w-2">
+              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${(!isOnline || isSimulatedOffline) ? "bg-amber-500" : "bg-emerald-500"}`}></span>
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${(!isOnline || isSimulatedOffline) ? "bg-amber-500" : "bg-emerald-500"}`}></span>
+            </span>
+            {(!isOnline || isSimulatedOffline) ? "Edge Mode Active" : "Online Sync"}
+          </button>
+
+          {/* Navigation / Role Switcher - RESTRICTED BY RBAC */}
+          <div className="flex items-center gap-1 bg-slate-950 p-1 border border-slate-800 rounded-lg">
           {(currentUser.role === "developer" ||
             currentUser.role === "managing_agent") && (
             <>
@@ -1998,8 +2094,23 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* ========================================================= */}
         {activePortal === "admin" &&
           (currentUser.role === "developer" ||
-            currentUser.role === "managing_agent") && <ModelAnalyticsHub />}
+            currentUser.role === "managing_agent") && (
+            <div className="p-6">
+              <h2 className="text-xl font-bold mb-4">Admin Dashboard</h2>
+              <p className="text-slate-400 mb-6">Welcome to the central command settings.</p>
+              
+              <button 
+                onClick={() => setShowDiagnosticModal(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-lg transition border border-slate-700"
+              >
+                ⚙ System Diagnostic & Model Audit
+              </button>
+            </div>
+        )}
       </main>
+
+      {/* --- RBAC DIAGNOSTIC MODAL --- */}
+      {showDiagnosticModal && <DiagnosticModal onClose={() => setShowDiagnosticModal(false)} />}
 
       {/* --- OFFICER REVIEW & INTERVENTION PANEL (SLIDING DRAWER) --- */}
       {activeOfficerModal && (
@@ -2126,6 +2237,67 @@ Report Generated: ${new Date().toLocaleString()}`;
                       />
                     </RadarChart>
                   </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* What-If Medical Intervention Simulator */}
+              <div className="mt-4 p-4 rounded-xl bg-slate-950/80 border border-emerald-900/40">
+                <h4 className="text-xs font-semibold text-emerald-400 mb-3 flex items-center gap-1.5">
+                  <Activity className="h-4 w-4" /> "What-If" Intervention Simulator
+                </h4>
+                
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-xs text-slate-400 flex justify-between">
+                      <span>Mandatory Rest (Hours)</span>
+                      <span className="font-bold text-slate-200">+{simulationParams.restHours}h</span>
+                    </label>
+                    <input 
+                      type="range" 
+                      min="0" max="48" step="12"
+                      value={simulationParams.restHours}
+                      onChange={(e) => setSimulationParams({...simulationParams, restHours: parseInt(e.target.value)})}
+                      className="w-full mt-1 accent-emerald-500" 
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-slate-400 flex justify-between">
+                      <span>Workload Reduction (Hours/Week)</span>
+                      <span className="font-bold text-slate-200">-{simulationParams.workloadReduction}h</span>
+                    </label>
+                    <input 
+                      type="range" 
+                      min="0" max="40" step="10"
+                      value={simulationParams.workloadReduction}
+                      onChange={(e) => setSimulationParams({...simulationParams, workloadReduction: parseInt(e.target.value)})}
+                      className="w-full mt-1 accent-emerald-500" 
+                    />
+                  </div>
+                  
+                  <button 
+                    onClick={handleSimulate}
+                    disabled={isSimulating || (simulationParams.restHours === 0 && simulationParams.workloadReduction === 0)}
+                    className="w-full bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs py-2 rounded-lg border border-emerald-900/50 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {isSimulating ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Brain className="h-3 w-3" />}
+                    {isSimulating ? "Simulating Outcome..." : "Run ML Simulation"}
+                  </button>
+                  
+                  {simulationResult && (
+                    <div className="mt-3 p-3 bg-slate-900 border border-slate-700 rounded-lg animate-fade-in text-center">
+                      <p className="text-[10px] text-slate-400 uppercase tracking-wider mb-1">Projected Risk Score</p>
+                      <div className="flex items-center justify-center gap-3">
+                        <span className="text-xl font-bold text-slate-500 line-through decoration-rose-500/50">{simulationResult.current_risk}</span>
+                        <ArrowLeft className="h-4 w-4 text-slate-500 rotate-180" />
+                        <span className={`text-2xl font-bold ${simulationResult.simulated_risk < 5 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                          {simulationResult.simulated_risk}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-emerald-400 mt-2 bg-emerald-950/40 py-1 px-2 rounded inline-block">
+                        {simulationResult.message}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
