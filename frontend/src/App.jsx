@@ -59,6 +59,7 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  ReferenceLine,
 } from "recharts";
 
 const UNITS = [
@@ -2635,7 +2636,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                         )}
                         
                         {/* Critical Threshold Reference Line */}
-                        <Line type="monotone" data={() => 80} stroke="#ef4444" strokeWidth={1} strokeDasharray="3 3" />
+                        <ReferenceLine y={80} stroke="#ef4444" strokeWidth={1} strokeDasharray="3 3" />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
