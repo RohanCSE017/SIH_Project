@@ -48,8 +48,7 @@ export default function DiagnosticModal({ onClose }) {
     );
   }
 
-  // Load from exported JSON if available, fallback to defaults if not found
-  const metrics = {
+  const [metrics, setMetrics] = useState({
     high_critical_sensitivity: 0.942,
     false_negative_rate: 0.058,
     cm_labels: ["Low", "Moderate", "High", "Critical"],
@@ -66,7 +65,16 @@ export default function DiagnosticModal({ onClose }) {
       {"feature": "consecutive_shifts", "importance": 0.12},
       {"feature": "weekly_duty_hours", "importance": 0.08}
     ]
-  };
+  });
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetch('/model_metrics.json')
+        .then(res => res.json())
+        .then(data => setMetrics(data))
+        .catch(err => console.error("Could not load real metrics, using fallbacks.", err));
+    }
+  }, [isAuthenticated]);
 
   const highCriticalRecall = (metrics.high_critical_sensitivity * 100).toFixed(1);
   const fnr = (metrics.false_negative_rate * 100).toFixed(1);

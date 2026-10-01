@@ -1,73 +1,73 @@
 {
-    "timestamp": "2026-09-29T14:48:48.485681",
-    "train_size": 16000,
-    "test_size": 4000,
-    "high_critical_sensitivity": 0.673469387755102,
-    "false_negative_rate": 0.326530612244898,
+    "timestamp": "2026-10-01T13:34:45.825780",
+    "train_size": 4000,
+    "test_size": 1000,
+    "high_critical_sensitivity": 0.62,
+    "false_negative_rate": 0.38,
     "target_sensitivity": ">=90%",
     "classification_report": {
         "Critical": {
-            "precision": 0.5,
-            "recall": 0.16666666666666666,
-            "f1-score": 0.25,
-            "support": 6.0
+            "precision": 0.6363636363636364,
+            "recall": 0.56,
+            "f1-score": 0.5957446808510638,
+            "support": 50.0
         },
         "High": {
-            "precision": 0.7636363636363637,
-            "recall": 0.6631578947368421,
-            "f1-score": 0.7098591549295775,
-            "support": 190.0
+            "precision": 0.47297297297297297,
+            "recall": 0.35,
+            "f1-score": 0.40229885057471265,
+            "support": 100.0
         },
         "Low": {
-            "precision": 0.8386648122392212,
-            "recall": 0.8165199729180772,
-            "f1-score": 0.8274442538593482,
-            "support": 1477.0
+            "precision": 0.864,
+            "recall": 0.864,
+            "f1-score": 0.864,
+            "support": 500.0
         },
         "Moderate": {
-            "precision": 0.860125260960334,
-            "recall": 0.8852599914052428,
-            "f1-score": 0.8725116476069462,
-            "support": 2327.0
+            "precision": 0.6727748691099477,
+            "recall": 0.7342857142857143,
+            "f1-score": 0.7021857923497268,
+            "support": 350.0
         },
-        "accuracy": 0.84825,
+        "accuracy": 0.752,
         "macro avg": {
-            "precision": 0.7406066092089798,
-            "recall": 0.6329011314317072,
-            "f1-score": 0.664953764098968,
-            "support": 4000.0
+            "precision": 0.6615278696116392,
+            "recall": 0.6270714285714286,
+            "f1-score": 0.6410573309438758,
+            "support": 1000.0
         },
         "weighted avg": {
-            "precision": 0.847077579755734,
-            "recall": 0.84825,
-            "f1-score": 0.8472107515920602,
-            "support": 4000.0
+            "precision": 0.7465866833039608,
+            "recall": 0.752,
+            "f1-score": 0.7477821464224288,
+            "support": 1000.0
         }
     },
     "confusion_matrix": [
         [
-            1,
-            5,
+            28,
+            17,
             0,
-            0
+            5
+        ],
+        [
+            13,
+            35,
+            0,
+            52
         ],
         [
             0,
-            126,
             0,
-            64
+            432,
+            68
         ],
         [
-            0,
-            0,
-            1206,
-            271
-        ],
-        [
-            1,
-            34,
-            232,
-            2060
+            3,
+            22,
+            68,
+            257
         ]
     ],
     "cm_labels": [
@@ -78,44 +78,44 @@
     ],
     "feature_importances": [
         {
-            "feature": "hrv_sdnn_ms",
-            "importance": 1393.0
+            "feature": "sleep_hours",
+            "importance": 1.7300787465758014
         },
         {
-            "feature": "sleep_to_duty_ratio",
-            "importance": 1348.0
+            "feature": "hrv_sdnn_ms",
+            "importance": 1.6850826212963672
+        },
+        {
+            "feature": "checkin_scores",
+            "importance": 1.5032720884044364
+        },
+        {
+            "feature": "days_since_leave",
+            "importance": 0.8639220892906715
         },
         {
             "feature": "consecutive_shifts",
-            "importance": 1290.0
+            "importance": 0.6440150033371975
         },
         {
-            "feature": "phq9_score",
-            "importance": 1157.0
+            "feature": "night_patrols",
+            "importance": 0.5334935232310547
         },
         {
-            "feature": "sleep_hours",
-            "importance": 1102.0
+            "feature": "workload_index",
+            "importance": 0.4858861190941799
         },
         {
-            "feature": "gad7_score",
-            "importance": 1064.0
+            "feature": "peer_support_index",
+            "importance": 0.48228062873381566
         },
         {
-            "feature": "weekly_duty_hours",
-            "importance": 991.0
-        },
-        {
-            "feature": "blood_pressure_systolic",
-            "importance": 855.0
+            "feature": "family_contact_gap_days",
+            "importance": 0.44117147972156506
         },
         {
             "feature": "resting_hr_bpm",
-            "importance": 838.0
-        },
-        {
-            "feature": "hrv_to_rhr_ratio",
-            "importance": 824.0
+            "importance": 0.039374535872693836
         }
     ]
 }

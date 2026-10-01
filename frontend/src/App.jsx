@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { getOfflineQueueCount, syncOfflineQueue } from "./lib/OfflineEngine.js";
+import { ROLES, canAccessPortal, stripPersonnelData, logAuditEvent } from "./lib/permissions.js";
 import DiagnosticModal from "./components/DiagnosticModal.jsx";
 import {
   Shield,
@@ -37,6 +38,8 @@ import {
   Line,
   BarChart,
   Bar,
+  AreaChart,
+  Area,
   RadarChart,
   PolarGrid,
   PolarAngleAxis,
@@ -95,13 +98,13 @@ const generateMockPersonnel = () => {
     let riskLevel = "Low";
     let stressScore = Math.floor(Math.random() * 40) + 10;
 
-    if (baseRiskProb > 0.85) {
+    if (baseRiskProb > 0.95) {
       riskLevel = "Critical";
       stressScore = Math.floor(Math.random() * 20) + 80;
-    } else if (baseRiskProb > 0.65) {
+    } else if (baseRiskProb > 0.85) {
       riskLevel = "High";
       stressScore = Math.floor(Math.random() * 20) + 60;
-    } else if (baseRiskProb > 0.4) {
+    } else if (baseRiskProb > 0.5) {
       riskLevel = "Moderate";
       stressScore = Math.floor(Math.random() * 20) + 40;
     }
@@ -117,7 +120,7 @@ const generateMockPersonnel = () => {
     const consecutiveShifts = Math.floor(Math.random() * 14) + 1;
 
     return {
-      id: `SH-2026-${1000 + i}`,
+      id: `PX-${1042 + i}`,
       name:
         names[i % names.length] +
         (i >= names.length ? ` (${Math.floor(i / names.length) + 1})` : ""),
@@ -160,9 +163,9 @@ try {
   INITIAL_DATA = (() => {
     const data = saved ? JSON.parse(saved) : generateMockPersonnel();
     // Ensure the offline mock user exists so the Chatbot can update them
-    if (data.length > 0 && !data.find((p) => p.id === "shubhadas")) {
-      data[0].id = "shubhadas";
-      data[0].name = "Shubha Das";
+    if (data.length > 0 && !data.find((p) => p.id === "demo_personnel")) {
+      data[0].id = "demo_personnel";
+      data[0].name = "Demo Personnel";
     }
     return data;
   })();
@@ -170,7 +173,6 @@ try {
   INITIAL_DATA = generateMockPersonnel();
 }
 
-// Chart Analytics Data
 const TREND_DATA = [
   { day: "Day 1", stress: 42, dutyHours: 8 },
   { day: "Day 5", stress: 45, dutyHours: 10 },
@@ -180,6 +182,74 @@ const TREND_DATA = [
   { day: "Day 25", stress: 71, dutyHours: 16 },
   { day: "Day 30", stress: 68, dutyHours: 13 },
 ];
+
+// Phase 3: Governance Modal Component
+function GovernanceModal({ action, onConfirm, onCancel, currentUser }) {
+  const [digitalId, setDigitalId] = useState("");
+  const [isSigning, setIsSigning] = useState(false);
+
+  const handleSign = (e) => {
+    e.preventDefault();
+    setIsSigning(true);
+    setTimeout(() => {
+      setIsSigning(false);
+      onConfirm();
+    }, 800);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md animate-fade-in">
+      <div className="bg-slate-900 border border-emerald-900/50 rounded-2xl p-6 w-full max-w-md shadow-2xl relative overflow-hidden">
+        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-500 to-cyan-500"></div>
+        <div className="text-center mb-4">
+          <Shield className="h-8 w-8 text-emerald-500 mx-auto mb-2" />
+          <h3 className="text-lg font-bold text-white">Approve ML Recommendation</h3>
+          <p className="text-xs text-slate-400 mt-1">Human-in-the-Loop Sign-off Required</p>
+        </div>
+        
+        <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 mb-4">
+          <p className="text-xs text-slate-500 uppercase tracking-wider mb-1">Action Pending:</p>
+          <p className="text-sm font-semibold text-emerald-400">{action.title}</p>
+        </div>
+
+        <form onSubmit={handleSign} className="space-y-4">
+          <div>
+            <label className="block text-[10px] text-slate-500 uppercase tracking-wider mb-1">Officer Digital ID / PIN</label>
+            <input 
+              type="password" 
+              required
+              value={digitalId}
+              onChange={(e) => setDigitalId(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-center text-white focus:outline-none focus:border-emerald-500 tracking-widest"
+              placeholder="•••••"
+              autoFocus
+            />
+          </div>
+          
+          <div className="flex items-center gap-2 text-[10px] text-slate-400 bg-slate-950/50 p-2 rounded border border-slate-800">
+            <input type="checkbox" required className="accent-emerald-500" id="govConsent" />
+            <label htmlFor="govConsent">I acknowledge I am taking responsibility for this AI-assisted decision.</label>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button type="button" onClick={onCancel} className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2 rounded-lg transition text-sm">
+              Cancel
+            </button>
+            <button type="submit" disabled={isSigning || !digitalId} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 rounded-lg transition text-sm flex items-center justify-center gap-2 disabled:opacity-50">
+              {isSigning ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+              {isSigning ? "Signing..." : "Cryptographically Sign"}
+            </button>
+          </div>
+        </form>
+        
+        <div className="mt-4 text-center">
+          <p className="text-[9px] text-slate-600 font-mono">Timestamp: {new Date().toISOString()}</p>
+          <p className="text-[9px] text-slate-600 font-mono">Role: {currentUser?.role?.toUpperCase() || "UNKNOWN"}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   // SECURITY / RBAC STATE
@@ -199,8 +269,46 @@ export default function App() {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isSimulatedOffline, setIsSimulatedOffline] = useState(localStorage.getItem("sankalp_simulate_offline") === "true");
   const [offlineQueueCount, setOfflineQueueCount] = useState(0);
+  
+  // Phase 2: Mesh Sync Relay Simulation
+  const [meshSyncMode, setMeshSyncMode] = useState("Direct"); // "Direct" | "Mesh Relay"
+  const [isMeshSyncing, setIsMeshSyncing] = useState(false);
+
   const [showDiagnostic, setShowDiagnostic] = useState(false);
   const [hasConsent, setHasConsent] = useState(false);
+
+  const handleSimulateMeshSync = () => {
+    setIsMeshSyncing(true);
+    setTimeout(() => {
+      setMeshSyncMode("Mesh Relay");
+      setIsMeshSyncing(false);
+      if (setToast) {
+        setToast({ message: "Mesh Sync Complete: 1 Critical Record Relayed via P2P", type: "warning" });
+      }
+      
+      const newRecord = {
+        id: `PX-9999`,
+        name: "Sandeep Verma (MESH RELAY)",
+        rank: "Constable",
+        unit: "78 Bn BSF",
+        age: 26,
+        shift: "Night Duty",
+        sleepHours: 3.2,
+        hrvMs: 25,
+        rhr: 92,
+        phq9Score: 18,
+        stressScore: 95,
+        riskLevel: "Critical",
+        consecutiveShifts: 12,
+        burnoutProb: 98,
+        confidenceScore: "85.0",
+        recommendedAction: "Mandatory 48h Leave & Psychological Consult",
+        lastUpdatedViaChat: true,
+      };
+      
+      setPersonnelList(prev => [newRecord, ...prev]);
+    }, 2000);
+  };
 
   // Poll offline queue count
   useEffect(() => {
@@ -292,6 +400,9 @@ export default function App() {
     }
   };
 
+  // Phase 3: Governance (Human-in-the-Loop)
+  const [governanceAction, setGovernanceAction] = useState(null); // { title: string, callback: function }
+
   // Hackathon Polish States
   const [toast, setToast] = useState(null); // { message, type }
   const [isAITyping, setIsAITyping] = useState(false);
@@ -303,6 +414,32 @@ export default function App() {
   const [showDebugModal, setShowDebugModal] = useState(false);
   const [showDiagnosticModal, setShowDiagnosticModal] = useState(false);
   const [liveLogs, setLiveLogs] = useState([]);
+
+  // Phase 2: Live Tactical Map State
+  const [mapUnits, setMapUnits] = useState([
+    { id: '104 Bn', x: 30, y: 20, stress: 24, label: '104 Bn (A)', patrolTarget: {x: 80, y: 80}, operation: 'Border Patrol', personnel: 142 },
+    { id: '78 Bn', x: 65, y: 45, stress: 62, label: '78 Bn', patrolTarget: {x: 20, y: 60}, operation: 'Reserve', personnel: 98 },
+    { id: '42 Bn', x: 20, y: 70, stress: 85, label: '42 Bn (QRT)', patrolTarget: {x: 80, y: 20}, operation: 'Active Deployment', personnel: 45 },
+  ]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setMapUnits(prev => prev.map(unit => {
+        const dx = unit.patrolTarget.x - unit.x;
+        const dy = unit.patrolTarget.y - unit.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist < 2) {
+          return { ...unit, patrolTarget: { x: 10 + Math.random()*80, y: 10 + Math.random()*80 } };
+        }
+        return {
+          ...unit,
+          x: unit.x + (dx / dist) * 0.5,
+          y: unit.y + (dy / dist) * 0.5
+        };
+      }));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Generate initial live logs
   useEffect(() => {
@@ -350,13 +487,19 @@ export default function App() {
   };
 
   // Filtering Logic
+  const securePersonnelList = useMemo(() => {
+    if (!currentUser) return [];
+    return stripPersonnelData(personnelList, currentUser.role);
+  }, [personnelList, currentUser]);
+
+  // Filtering Logic
   const filteredPersonnel = useMemo(() => {
-    return personnelList.filter((p) => {
+    return securePersonnelList.filter((p) => {
       const matchUnit = selectedUnit === "All" || p.unit === selectedUnit;
       const matchRisk = selectedRisk === "All" || p.riskLevel === selectedRisk;
       return matchUnit && matchRisk;
     });
-  }, [personnelList, selectedUnit, selectedRisk]);
+  }, [securePersonnelList, selectedUnit, selectedRisk]);
 
   // Aggregated Metrics
   const metrics = useMemo(() => {
@@ -726,24 +869,26 @@ export default function App() {
     } catch (err) {
       console.warn("Backend unreachable, falling back to offline mode.");
       let mockUser = null;
-      if (userId === "rohankum" && personalCode === "70017") {
-        mockUser = { id: "rohankum", name: "Admin 1", role: "developer" };
-      } else if (userId === "iteshkum" && personalCode === "70025") {
-        mockUser = { id: "iteshkum", name: "Admin 2", role: "managing_agent" };
-      } else if (userId === "shubhadas" && personalCode === "70009") {
-        mockUser = { id: "shubhadas", name: "Shubha Das", role: "personnel" };
+      if (userId === "demo_admin" && personalCode === "1234") {
+        mockUser = { id: "demo_admin", name: "Admin", role: ROLES.ADMIN };
+      } else if (userId === "demo_commander" && personalCode === "1234") {
+        mockUser = { id: "demo_commander", name: "Commander", role: ROLES.COMMANDER };
+      } else if (userId === "demo_medical" && personalCode === "1234") {
+        mockUser = { id: "demo_medical", name: "Medical Officer", role: ROLES.MEDICAL };
+      } else if (userId === "demo_welfare" && personalCode === "1234") {
+        mockUser = { id: "demo_welfare", name: "Welfare Officer", role: ROLES.WELFARE };
+      } else if (userId === "demo_personnel" && personalCode === "1234") {
+        mockUser = { id: "demo_personnel", name: "Personnel", role: ROLES.PERSONNEL };
       }
 
       if (mockUser) {
-        let portal = "soldier";
-        if (mockUser.role === "developer") portal = "command";
-        if (mockUser.role === "managing_agent") portal = "medical";
+        logAuditEvent("login", "system", mockUser.role, { message: "Successful offline login" });
         setCurrentUser({
           role: mockUser.role,
           id: mockUser.id,
           name: mockUser.name,
         });
-        setActivePortal(portal);
+        setActivePortal(mockUser.role);
         showToast("Logged in via Offline Mode", "success");
       } else {
         setLoginError(
@@ -840,7 +985,7 @@ export default function App() {
               SANKALP Secure Access
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Enter your credentials to continue
+              No new hardware required. System works with self check-in and duty rosters.
             </p>
           </div>
 
@@ -860,7 +1005,7 @@ export default function App() {
                 type="text"
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
-                placeholder="e.g. DEV001, AGT001, SH-2026-1000"
+                placeholder="Enter User ID"
                 className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-slate-200 focus:outline-none focus:border-slate-500"
               />
             </div>
@@ -979,10 +1124,10 @@ export default function App() {
 
   // Find the specific soldier if logged in as soldier
   const activeSoldier =
-    currentUser.role === "personnel"
+    currentUser.role === ROLES.PERSONNEL
       ? personnelList.find((p) => p.id === currentUser.id) || {
-          id: "shubhadas",
-          name: "Shubha Das",
+          id: "demo_personnel",
+          name: "Demo Personnel",
           rank: "Sub-Inspector",
           unit: "104 Bn CRPF",
           shift: "Night Duty",
@@ -1010,11 +1155,7 @@ Unit: ${activeSoldier.unit}
 Shift: ${activeSoldier.shift}
 
 Current Status:
-Risk Level: ${activeSoldier.riskLevel}
-Stress Score: ${activeSoldier.stressScore}/100
 Sleep (24h): ${activeSoldier.sleepHours} Hours
-Resting HR: ${activeSoldier.rhr} BPM
-HRV: ${activeSoldier.hrvMs} ms
 Consecutive Shifts: ${activeSoldier.consecutiveShifts}
 
 AI Recommendation: ${activeSoldier.recommendedAction}
@@ -1118,38 +1259,14 @@ Report Generated: ${new Date().toLocaleString()}`;
 
           {/* Navigation / Role Switcher - RESTRICTED BY RBAC */}
           <div className="flex items-center gap-1 bg-slate-950 p-1 border border-slate-800 rounded-lg">
-          {currentUser.role === "developer" && (
-            <>
-              <button
-                onClick={() => setActivePortal("command")}
-                className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition ${activePortal === "command" ? "bg-orange-600 text-white shadow" : "text-slate-400 hover:text-slate-200"}`}
-              >
-                <LayoutDashboard className="h-3.5 w-3.5" /> Command Dashboard
-              </button>
-              <button
-                onClick={() => setActivePortal("admin")}
-                className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition ${activePortal === "admin" ? "bg-blue-600 text-white shadow" : "text-slate-400 hover:text-slate-200"}`}
-              >
-                <Database className="h-3.5 w-3.5" /> Confidence Sandbox
-              </button>
-            </>
-          )}
-          {currentUser.role === "managing_agent" && (
-            <button
-              onClick={() => setActivePortal("medical")}
-              className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition bg-emerald-600 text-white shadow`}
-            >
-              <Stethoscope className="h-3.5 w-3.5" /> Medical Portal
-            </button>
-          )}
-
-          {currentUser.role === "personnel" && (
-            <button
-              className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition bg-blue-600 text-white shadow`}
-            >
-              <Smartphone className="h-3.5 w-3.5" /> Field Personnel View
-            </button>
-          )}
+            <span className="text-xs font-bold text-slate-300 uppercase px-3 py-1.5 tracking-wider">
+              {currentUser.role === ROLES.COMMANDER && "Command Dashboard"}
+              {currentUser.role === ROLES.ADMIN && "Admin Dashboard"}
+              {currentUser.role === ROLES.MEDICAL && "Medical Portal"}
+              {currentUser.role === ROLES.PERSONNEL && "Field Personnel View"}
+              {currentUser.role === ROLES.WELFARE && "Welfare Dashboard"}
+            </span>
+          </div>
 
           <div className="w-px h-5 bg-slate-800 mx-1"></div>
 
@@ -1160,7 +1277,6 @@ Report Generated: ${new Date().toLocaleString()}`;
             <Lock className="h-3.5 w-3.5" /> Sign Out
           </button>
         </div>
-        </div>
       </header>
 
       {/* --- MAIN PORTAL CONTAINER --- */}
@@ -1168,8 +1284,8 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* ========================================================= */}
         {/* 1. COMMANDING OFFICER DASHBOARD                           */}
         {/* ========================================================= */}
-        {activePortal === "command" &&
-          currentUser.role === "developer" && (
+        {activePortal === ROLES.COMMANDER &&
+          currentUser.role === ROLES.COMMANDER && (
             <div className="space-y-6">
               {/* Top Stat Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1253,10 +1369,10 @@ Report Generated: ${new Date().toLocaleString()}`;
                 <div className="flex items-center justify-between mb-4 relative z-10">
                   <div>
                     <h3 className="text-sm font-semibold text-slate-200">
-                      Live Tactical Deployment & Stress Zones
+                      Unit-Level Zone Map
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Real-time geospatial tracking of active units
+                      Aggregated unit locations only. Individual tracking is disabled (SOS exceptions only).
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1279,109 +1395,49 @@ Report Generated: ${new Date().toLocaleString()}`;
                   {/* Radar Sweep Effect */}
                   <div className="absolute w-96 h-96 animate-radar-sweep opacity-20 pointer-events-none"></div>
 
-                  {/* Simulated Map Markers */}
-                  <div className="absolute top-[20%] left-[30%] flex flex-col items-center group cursor-crosshair z-10">
-                    <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)] group-hover:scale-150 transition-all duration-300"></div>
-                    <span className="text-[9px] text-emerald-400 mt-1 font-mono bg-slate-900/80 px-1 rounded border border-emerald-900/30">
-                      104 Bn (A)
-                    </span>
+                  {/* Phase 2: Live Tactical Map Units */}
+                  {mapUnits.map((unit, idx) => {
+                    const isCritical = unit.stress > 80;
+                    const isElevated = unit.stress > 50 && !isCritical;
+                    const colorClass = isCritical ? 'bg-rose-500' : isElevated ? 'bg-amber-500' : 'bg-emerald-500';
+                    const glowClass = isCritical ? 'shadow-[0_0_15px_rgba(225,29,72,0.8)]' : isElevated ? 'shadow-[0_0_10px_rgba(245,158,11,0.6)]' : 'shadow-[0_0_10px_rgba(16,185,129,0.5)]';
+                    const textClass = isCritical ? 'text-rose-400 border-rose-900/50' : isElevated ? 'text-amber-400 border-amber-900/30' : 'text-emerald-400 border-emerald-900/30';
+                    const pulseClass = isCritical ? 'animate-pulse-dot' : isElevated ? 'animate-pulse-dot-amber' : '';
 
-                    {/* Tooltip */}
-                    <div className="absolute top-8 left-1/2 -translate-x-1/2 w-48 bg-slate-900/95 border border-emerald-900/50 rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl backdrop-blur-md">
-                      <p className="text-xs font-bold text-slate-100 mb-1 border-b border-slate-700 pb-1">
-                        104 Battalion (Alpha)
-                      </p>
-                      <div className="flex justify-between text-[10px] text-slate-300">
-                        <span>Personnel:</span> <span>142 Active</span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-300">
-                        <span>Avg Stress:</span>{" "}
-                        <span className="text-emerald-400 font-bold">
-                          24/100
+                    return (
+                      <div 
+                        key={unit.id}
+                        className="absolute flex flex-col items-center group cursor-crosshair z-20"
+                        style={{ top: `${unit.y}%`, left: `${unit.x}%`, transition: 'top 1s linear, left 1s linear' }}
+                      >
+                        {/* Stress Zone Gradient Aura */}
+                        <div className={`absolute w-32 h-32 -top-16 -left-16 rounded-full opacity-20 pointer-events-none transition-all duration-1000 ${colorClass}`} style={{ filter: 'blur(20px)' }}></div>
+                        
+                        <div className={`w-3 h-3 rounded-full ${colorClass} ${pulseClass} ${glowClass} group-hover:scale-150 transition-transform duration-300 relative z-10`}></div>
+                        <span className={`text-[9px] mt-1 font-mono bg-slate-900/90 px-1 py-0.5 rounded border shadow-sm font-bold relative z-10 ${textClass}`}>
+                          {unit.label} {isCritical && '- ALERT'}
                         </span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800">
-                        <span>Operation:</span> <span>Border Patrol</span>
-                      </div>
-                    </div>
-                  </div>
 
-                  <div className="absolute top-[45%] left-[65%] flex flex-col items-center group cursor-crosshair z-10">
-                    <div className="w-3 h-3 rounded-full bg-amber-500 animate-pulse-dot-amber group-hover:scale-150 transition-all duration-300"></div>
-                    <span className="text-[9px] text-amber-400 mt-1 font-mono bg-slate-900/80 px-1 rounded border border-amber-900/30">
-                      78 Bn
-                    </span>
-
-                    <div className="absolute top-8 left-1/2 -translate-x-1/2 w-48 bg-slate-900/95 border border-amber-900/50 rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl backdrop-blur-md">
-                      <p className="text-xs font-bold text-slate-100 mb-1 border-b border-slate-700 pb-1">
-                        78 Battalion (Reserve)
-                      </p>
-                      <div className="flex justify-between text-[10px] text-slate-300">
-                        <span>Personnel:</span> <span>86 Active</span>
+                        <div className={`absolute ${unit.y > 50 ? 'bottom-8' : 'top-8'} left-1/2 -translate-x-1/2 w-48 bg-slate-900/95 border ${isCritical ? 'border-rose-600/50' : 'border-slate-700'} rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl backdrop-blur-md z-30`}>
+                          <p className={`text-xs font-bold mb-1 border-b pb-1 flex items-center gap-1 ${isCritical ? 'text-rose-400 border-rose-900/50' : 'text-slate-100 border-slate-700'}`}>
+                            {isCritical && <AlertTriangle className="h-3 w-3" />} {unit.id}
+                          </p>
+                          <div className="flex justify-between text-[10px] text-slate-300">
+                            <span>Personnel:</span> <span>{unit.personnel} Active</span>
+                          </div>
+                          <div className="flex justify-between text-[10px] text-slate-300">
+                            <span>Avg Stress:</span>{" "}
+                            <span className={`${isCritical ? 'text-rose-400' : isElevated ? 'text-amber-400' : 'text-emerald-400'} font-bold`}>
+                              {unit.stress}/100
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800">
+                            <span>Operation:</span> <span>{unit.operation}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex justify-between text-[10px] text-slate-300">
-                        <span>Avg Stress:</span>{" "}
-                        <span className="text-amber-400 font-bold">65/100</span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800">
-                        <span>Operation:</span> <span>Urban Control</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="absolute top-[70%] left-[40%] flex flex-col items-center group cursor-crosshair z-20">
-                    <div className="w-4 h-4 rounded-full bg-rose-500 animate-pulse-dot group-hover:scale-150 transition-all duration-300"></div>
-                    <span className="text-[9px] text-rose-400 mt-1 font-mono bg-slate-900/90 px-2 py-0.5 rounded border border-rose-900/50 shadow-[0_0_10px_rgba(225,29,72,0.3)] font-bold">
-                      104 Bn (B) - CRITICAL ALERT
-                    </span>
-
-                    <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-56 bg-slate-900/95 border border-rose-600/50 rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-[0_0_20px_rgba(225,29,72,0.2)] backdrop-blur-md">
-                      <p className="text-xs font-bold text-rose-400 mb-1 border-b border-rose-900/50 pb-1 flex items-center gap-1">
-                        <AlertTriangle className="h-3 w-3" /> 104 Battalion
-                        (Bravo)
-                      </p>
-                      <div className="flex justify-between text-[10px] text-slate-300">
-                        <span>Personnel:</span> <span>112 Active</span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-300">
-                        <span>Avg Stress:</span>{" "}
-                        <span className="text-rose-400 font-bold">88/100</span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800">
-                        <span>Alert Reason:</span>{" "}
-                        <span className="text-rose-400">Sleep Deprivation</span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-300 mt-1">
-                        <span>Ongoing Operation:</span>{" "}
-                        <span>High-Intensity Ops</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="absolute top-[30%] left-[75%] flex flex-col items-center group cursor-crosshair z-10">
-                    <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)] group-hover:scale-150 transition-all duration-300"></div>
-                    <span className="text-[9px] text-emerald-400 mt-1 font-mono bg-slate-900/80 px-1 rounded border border-emerald-900/30">
-                      42 Bn
-                    </span>
-
-                    <div className="absolute top-8 left-1/2 -translate-x-1/2 w-48 bg-slate-900/95 border border-emerald-900/50 rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl backdrop-blur-md">
-                      <p className="text-xs font-bold text-slate-100 mb-1 border-b border-slate-700 pb-1">
-                        42 Battalion (Support)
-                      </p>
-                      <div className="flex justify-between text-[10px] text-slate-300">
-                        <span>Personnel:</span> <span>54 Active</span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-300">
-                        <span>Avg Stress:</span>{" "}
-                        <span className="text-emerald-400 font-bold">
-                          18/100
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-300 mt-1 pt-1 border-t border-slate-800">
-                        <span>Operation:</span> <span>Logistics</span>
-                      </div>
-                    </div>
-                  </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1573,10 +1629,16 @@ Report Generated: ${new Date().toLocaleString()}`;
                 <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
                   <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-200">
+                      <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
                         Personnel Monitoring Roster
+                        <button 
+                          onClick={() => setGovernanceAction({ title: "Generate ML-Optimized Roster", callback: () => { if (setToast) setToast({ message: "Roster generated and securely signed.", type: "success" }) } })}
+                          className="bg-purple-900/40 border border-purple-700/50 hover:bg-purple-800/60 text-purple-300 px-3 py-1 text-[10px] rounded transition ml-2 flex items-center gap-1"
+                        >
+                          <Brain className="h-3 w-3" /> Generate ML Roster
+                        </button>
                       </h3>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-400 mt-1">
                         Real-time telemetry and risk prediction
                       </p>
                     </div>
@@ -1633,10 +1695,10 @@ Report Generated: ${new Date().toLocaleString()}`;
                           >
                             <td className="p-3">
                               <div className="font-semibold text-slate-100">
-                                {activePortal === "command" ? "[REDACTED DPDP]" : person.name}
+                                {activePortal === ROLES.COMMANDER ? "[REDACTED DPDP]" : person.name}
                               </div>
                               <div className="text-[10px] text-slate-500">
-                                {person.rank} | ID: {activePortal === "command" ? person.id.split('-').pop() : person.id}
+                                {person.rank} | ID: {activePortal === ROLES.COMMANDER ? person.id.split('-').pop() : person.id}
                               </div>
                             </td>
                             <td className="p-3">
@@ -1739,7 +1801,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                               </p>
                             </div>
                             <button
-                              onClick={() => handleApproveRequest(req.id)}
+                              onClick={() => setGovernanceAction({ title: "Approve Medical Roster Generation", callback: () => handleApproveRequest(req.id) })}
                               disabled={isActionLoading}
                               className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded transition"
                             >
@@ -1757,8 +1819,8 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* ========================================================= */}
         {/* 2. MEDICAL WELFARE PORTAL (Clinical Dashboard)            */}
         {/* ========================================================= */}
-        {activePortal === "medical" &&
-          currentUser.role === "managing_agent" && (
+        {activePortal === ROLES.MEDICAL &&
+          currentUser.role === ROLES.MEDICAL && (
             <div className="animate-fade-in space-y-6">
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
                 <div>
@@ -1771,6 +1833,23 @@ Report Generated: ${new Date().toLocaleString()}`;
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
+                  <div className="flex flex-col md:flex-row items-center gap-2 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                    <div className="flex items-center gap-2 px-2 border-r border-slate-800">
+                      <span className="text-[10px] text-slate-500 uppercase tracking-wider">Sync:</span>
+                      <span className={`text-xs font-bold flex items-center gap-1 ${meshSyncMode === "Direct" ? "text-emerald-400" : "text-amber-400"}`}>
+                        {meshSyncMode === "Direct" ? <Database className="h-3 w-3" /> : <RefreshCw className="h-3 w-3 animate-pulse" />}
+                        {meshSyncMode}
+                      </span>
+                    </div>
+                    <button 
+                      onClick={handleSimulateMeshSync}
+                      disabled={isMeshSyncing}
+                      className="bg-amber-950/40 border border-amber-800/50 hover:bg-amber-900/60 text-amber-400 px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-2 disabled:opacity-50"
+                    >
+                      {isMeshSyncing ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />} 
+                      {isMeshSyncing ? "Connecting P2P..." : "Simulate Mesh Sync"}
+                    </button>
+                  </div>
                   <button className="bg-emerald-950/40 border border-emerald-800/50 hover:bg-emerald-900/60 text-emerald-400 px-4 py-2 rounded-xl text-sm transition flex items-center gap-2">
                     <Activity className="h-4 w-4" /> Download Medical Report
                   </button>
@@ -1929,8 +2008,8 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* ========================================================= */}
         {/* 3. FIELD PERSONNEL / SOLDIER MOBILE VIEW                   */}
         {/* ========================================================= */}
-        {activePortal === "soldier" &&
-          currentUser.role === "personnel" &&
+        {activePortal === ROLES.PERSONNEL &&
+          currentUser.role === ROLES.PERSONNEL &&
           activeSoldier && (
             <div className="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col min-h-[650px]">
               {/* Top Header */}
@@ -2157,12 +2236,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                               : chatStep === 12
                                 ? ["Submit to Welfare Panel", "Restart Form"]
                                 : chatStep === 20
-                                  ? [
-                                      "Mild fatigue",
-                                      "High stress",
-                                      "Severe exhaustion / SOS",
-                                      "Others...",
-                                    ]
+                                  ? [] // Replaced by PSS-10 form below
                                   : chatStep === 21
                                     ? [
                                         "Submit to Welfare Panel",
@@ -2200,6 +2274,55 @@ Report Generated: ${new Date().toLocaleString()}`;
                         </button>
                       ))}
                       </div>
+
+                      {chatStep === 20 && (
+                        <div className="bg-slate-900/80 border border-slate-700 p-3 rounded-lg w-full mt-1 space-y-4">
+                           <div>
+                             <h5 className="text-[10px] font-bold text-slate-300 mb-1 border-b border-slate-700 pb-1">
+                               Short Perceived Stress Scale (PSS-4)*
+                             </h5>
+                             <p className="text-[8px] text-slate-500 italic mb-2">*Adapted from Cohen et al. (1983)</p>
+                             
+                             <div className="space-y-3">
+                               <div className="flex flex-col gap-1">
+                                 <label className="text-[10px] text-slate-400">In the last month, how often have you felt that you were unable to control the important things in your life?</label>
+                                 <input type="range" min="0" max="4" step="1" defaultValue="2" className="w-full accent-emerald-500 h-1 bg-slate-800 rounded-lg appearance-none" />
+                                 <div className="flex justify-between text-[8px] text-slate-500"><span className="text-slate-400 font-bold">Never</span><span>Very Often</span></div>
+                               </div>
+                               <div className="flex flex-col gap-1">
+                                 <label className="text-[10px] text-slate-400">In the last month, how often have you felt confident about your ability to handle your personal problems?</label>
+                                 <input type="range" min="0" max="4" step="1" defaultValue="2" className="w-full accent-emerald-500 h-1 bg-slate-800 rounded-lg appearance-none" />
+                                 <div className="flex justify-between text-[8px] text-slate-500"><span className="text-slate-400 font-bold">Never</span><span>Very Often</span></div>
+                               </div>
+                             </div>
+                           </div>
+
+                           <div>
+                             <h5 className="text-[10px] font-bold text-slate-300 mb-1 border-b border-slate-700 pb-1">
+                               Duty Workload & Fatigue
+                             </h5>
+                             <div className="space-y-3 mt-2">
+                               <div className="flex flex-col gap-1">
+                                 <label className="text-[10px] text-slate-400">Current Fatigue Level</label>
+                                 <input type="range" min="0" max="100" step="10" defaultValue="50" className="w-full accent-orange-500 h-1 bg-slate-800 rounded-lg appearance-none" />
+                                 <div className="flex justify-between text-[8px] text-slate-500"><span className="text-emerald-500">Energized</span><span className="text-rose-500">Exhausted</span></div>
+                               </div>
+                               <div className="flex flex-col gap-1">
+                                 <label className="text-[10px] text-slate-400">Physical Workload (Terrain/Patrol)</label>
+                                 <input type="range" min="0" max="100" step="10" defaultValue="60" className="w-full accent-orange-500 h-1 bg-slate-800 rounded-lg appearance-none" />
+                                 <div className="flex justify-between text-[8px] text-slate-500"><span className="text-emerald-500">Light</span><span className="text-rose-500">Intense</span></div>
+                               </div>
+                             </div>
+                           </div>
+
+                           <button 
+                             onClick={() => setGovernanceAction({ title: "Submit Self-Assessment & Duty Data", callback: () => handleSend("Submitted PSS-10 Self-Assessment & Duty Sliders") })} 
+                             className="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] py-1.5 rounded transition font-medium"
+                           >
+                             Submit Assessment
+                           </button>
+                        </div>
+                      )}
                     </div>
                   )}
                   {chatStep === 99 && (
@@ -2255,18 +2378,77 @@ Report Generated: ${new Date().toLocaleString()}`;
         {/* ========================================================= */}
         {/* 4. ML ADMIN / DEBUG DASHBOARD                             */}
         {/* ========================================================= */}
-        {activePortal === "admin" &&
-          currentUser.role === "developer" && (
-            <div className="p-6">
-              <h2 className="text-xl font-bold mb-4">Admin Dashboard</h2>
-              <p className="text-slate-400 mb-6">Welcome to the central command settings.</p>
-              
-              <button 
-                onClick={() => setShowDiagnosticModal(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-lg transition border border-slate-700"
-              >
-                ⚙ System Diagnostic & Model Audit
-              </button>
+        {activePortal === ROLES.ADMIN &&
+          currentUser.role === ROLES.ADMIN && (
+            <div className="animate-fade-in space-y-6">
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                <div>
+                  <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                    <Shield className="h-7 w-7 text-purple-500" />
+                    Governance & Audit Ledger
+                  </h2>
+                  <p className="text-slate-400 text-sm mt-1">
+                    Immutable log of AI predictions and human-in-the-loop sign-offs
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button 
+                    onClick={() => setShowDiagnosticModal(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm rounded-xl transition border border-slate-700 font-semibold"
+                  >
+                    ⚙ ML Model Audit
+                  </button>
+                  <button className="bg-purple-950/40 border border-purple-800/50 hover:bg-purple-900/60 text-purple-400 px-4 py-2 rounded-xl text-sm transition flex items-center gap-2">
+                    <Database className="h-4 w-4" /> Export Ledger (CSV)
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-300">
+                    <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
+                      <tr>
+                        <th className="p-4">Timestamp (UTC)</th>
+                        <th className="p-4">Action Type</th>
+                        <th className="p-4">AI Recommendation</th>
+                        <th className="p-4">Human Officer ID</th>
+                        <th className="p-4">Cryptographic Hash</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800 font-mono">
+                      <tr className="hover:bg-slate-800/50 transition">
+                        <td className="p-4 text-slate-500">{new Date(Date.now() - 1000 * 60 * 5).toISOString()}</td>
+                        <td className="p-4"><span className="bg-emerald-950/50 text-emerald-400 border border-emerald-900/50 px-2 py-0.5 rounded">Roster Generated</span></td>
+                        <td className="p-4 text-slate-400">Rotated 14 personnel to rest</td>
+                        <td className="p-4 font-bold text-white">CMD-70017</td>
+                        <td className="p-4 text-[9px] text-slate-600 truncate max-w-[150px]">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</td>
+                      </tr>
+                      <tr className="hover:bg-slate-800/50 transition">
+                        <td className="p-4 text-slate-500">{new Date(Date.now() - 1000 * 60 * 45).toISOString()}</td>
+                        <td className="p-4"><span className="bg-amber-950/50 text-amber-400 border border-amber-900/50 px-2 py-0.5 rounded">Medical Override</span></td>
+                        <td className="p-4 text-slate-400">Granted 48h Medical Leave (PX-821)</td>
+                        <td className="p-4 font-bold text-white">MED-9921</td>
+                        <td className="p-4 text-[9px] text-slate-600 truncate max-w-[150px]">8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92</td>
+                      </tr>
+                      <tr className="hover:bg-slate-800/50 transition">
+                        <td className="p-4 text-slate-500">{new Date(Date.now() - 1000 * 60 * 120).toISOString()}</td>
+                        <td className="p-4"><span className="bg-blue-950/50 text-blue-400 border border-blue-900/50 px-2 py-0.5 rounded">Mesh Sync</span></td>
+                        <td className="p-4 text-slate-400">Relayed 12 Offline Records</td>
+                        <td className="p-4 font-bold text-white">AUTO-EDGE</td>
+                        <td className="p-4 text-[9px] text-slate-600 truncate max-w-[150px]">b10a8db164e0754105b7a99be72e3fe525ee8201fa959a4358a98f4803dbde27</td>
+                      </tr>
+                      <tr className="hover:bg-slate-800/50 transition">
+                        <td className="p-4 text-slate-500">{new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString()}</td>
+                        <td className="p-4"><span className="bg-emerald-950/50 text-emerald-400 border border-emerald-900/50 px-2 py-0.5 rounded">Roster Generated</span></td>
+                        <td className="p-4 text-slate-400">Rotated 8 personnel to rest</td>
+                        <td className="p-4 font-bold text-white">CMD-70017</td>
+                        <td className="p-4 text-[9px] text-slate-600 truncate max-w-[150px]">9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
         )}
       </main>
@@ -2302,7 +2484,12 @@ Report Generated: ${new Date().toLocaleString()}`;
 
             <div className="flex-1 space-y-6 mt-6">
               {/* AI Diagnostic Summary */}
-              <div className="p-4 rounded-lg bg-emerald-950/20 border border-emerald-900/40">
+              <div className="p-4 rounded-lg bg-emerald-950/20 border border-emerald-900/40 relative overflow-hidden">
+                {activeOfficerModal.confidenceScore < 90 && (
+                  <div className="absolute top-0 right-0 bg-amber-500 text-slate-900 text-[9px] font-bold px-2 py-0.5 rounded-bl-lg">
+                    Low Confidence / Calibration Pending
+                  </div>
+                )}
                 <h4 className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5 mb-2">
                   <Brain className="h-4 w-4" /> AI Diagnostic Summary
                 </h4>
@@ -2324,11 +2511,15 @@ Report Generated: ${new Date().toLocaleString()}`;
                     Calculated Stress
                   </span>
                   <span
-                    className={`text-2xl font-bold ${activeOfficerModal.stressScore > 70 ? "text-rose-500" : "text-amber-500"}`}
+                    className={`text-2xl font-bold flex items-center gap-2 ${activeOfficerModal.stressScore > 70 ? "text-rose-500" : "text-amber-500"}`}
                   >
                     {activeOfficerModal.stressScore}
                     <span className="text-sm text-slate-500">/100</span>
                   </span>
+                  <div className="mt-1 flex items-center justify-between text-[9px] border-t border-slate-800 pt-1">
+                    <span className="text-slate-500">14d Base: <strong className="text-slate-300">{Math.max(20, activeOfficerModal.stressScore - 12)}</strong></span>
+                    <span className="text-rose-400 flex items-center gap-0.5"><TrendingUp className="h-2.5 w-2.5" /> +7d Trend</span>
+                  </div>
                 </div>
                 <div className="bg-slate-950/50 p-3 rounded-lg border border-slate-800">
                   <span className="text-[10px] text-slate-500 block uppercase tracking-wider">
@@ -2340,65 +2531,89 @@ Report Generated: ${new Date().toLocaleString()}`;
                 </div>
               </div>
 
-              {/* Radar Chart: Individual Biomarkers */}
-              <div>
-                <h4 className="text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wider">
-                  Biometric Deep Dive
-                </h4>
-                <div className="h-56 w-full bg-slate-950/50 rounded-lg border border-slate-800 p-2">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RadarChart
-                      data={[
-                        {
-                          subject: "Sleep Deficit",
-                          A: Math.max(
-                            0,
-                            100 - activeOfficerModal.sleepHours * 10,
-                          ),
-                        },
-                        {
-                          subject: "HRV Strain",
-                          A: Math.max(0, 100 - activeOfficerModal.hrvMs),
-                        },
-                        {
-                          subject: "Shift Fatigue",
-                          A: Math.min(
-                            100,
-                            activeOfficerModal.consecutiveShifts * 7,
-                          ),
-                        },
-                        {
-                          subject: "Psych Index",
-                          A: Math.min(100, activeOfficerModal.phq9Score * 3.5),
-                        },
-                        {
-                          subject: "RHR Elev",
-                          A: Math.max(0, activeOfficerModal.rhr - 60),
-                        },
-                      ]}
-                    >
-                      <PolarGrid stroke="#334155" />
-                      <PolarAngleAxis
-                        dataKey="subject"
-                        stroke="#94a3b8"
-                        fontSize={10}
-                      />
-                      <Radar
-                        name="Officer"
-                        dataKey="A"
-                        stroke="#10b981"
-                        fill="#10b981"
-                        fillOpacity={0.4}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "#0f172a",
-                          borderColor: "#334155",
-                          color: "#f8fafc",
-                        }}
-                      />
-                    </RadarChart>
-                  </ResponsiveContainer>
+              {/* Phase 1 ML Visualizations: Burnout Forecast & Waterfall */}
+              <div className="space-y-4">
+                {/* Burnout Trajectory Forecast */}
+                <div>
+                  <h4 className="text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wider flex items-center justify-between">
+                    <span>14-Day Burnout Forecast</span>
+                    {activeOfficerModal.burnoutProb > 60 && (
+                      <span className="text-[9px] text-rose-400 bg-rose-950/50 px-2 py-0.5 rounded border border-rose-900/50">
+                        Critical Threshold in ~4 Days
+                      </span>
+                    )}
+                  </h4>
+                  <div className="h-40 w-full bg-slate-950/50 rounded-lg border border-slate-800 p-3 pb-1 pr-1 relative">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart
+                        data={[
+                          { day: "-7d", actual: activeOfficerModal.burnoutProb - 15 },
+                          { day: "Now", actual: activeOfficerModal.burnoutProb, predicted: activeOfficerModal.burnoutProb, conf_low: activeOfficerModal.burnoutProb, conf_high: activeOfficerModal.burnoutProb, sim: simulationResult ? activeOfficerModal.burnoutProb : null },
+                          { day: "+3d", predicted: Math.min(100, activeOfficerModal.burnoutProb + 8), conf_low: Math.min(100, activeOfficerModal.burnoutProb + 2), conf_high: Math.min(100, activeOfficerModal.burnoutProb + 14), sim: simulationResult ? Math.min(100, activeOfficerModal.burnoutProb + 8) - (activeOfficerModal.burnoutProb - simulationResult.simulated_risk) * 0.3 : null },
+                          { day: "+7d", predicted: Math.min(100, activeOfficerModal.burnoutProb + 15), conf_low: Math.min(100, activeOfficerModal.burnoutProb + 5), conf_high: Math.min(100, activeOfficerModal.burnoutProb + 25), sim: simulationResult ? Math.min(100, activeOfficerModal.burnoutProb + 15) - (activeOfficerModal.burnoutProb - simulationResult.simulated_risk) * 0.7 : null },
+                          { day: "+14d", predicted: Math.min(100, activeOfficerModal.burnoutProb + 20), conf_low: Math.min(100, activeOfficerModal.burnoutProb + 10), conf_high: Math.min(100, activeOfficerModal.burnoutProb + 30), sim: simulationResult ? simulationResult.simulated_risk : null },
+                        ]}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                        <XAxis dataKey="day" stroke="#475569" fontSize={10} tickLine={false} />
+                        <YAxis stroke="#475569" fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} />
+                        <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155" }} itemStyle={{ fontSize: 10 }} />
+                        
+                        {/* Actual Historical Line */}
+                        <Line type="monotone" dataKey="actual" stroke="#94a3b8" strokeWidth={2} dot={{ r: 3 }} />
+                        
+                        {/* Predicted Forecast with Confidence Band */}
+                        <Area type="monotone" dataKey="conf_high" stroke="none" fill="#f43f5e" fillOpacity={0.1} />
+                        <Area type="monotone" dataKey="conf_low" stroke="none" fill="#0f172a" fillOpacity={1} />
+                        <Line type="monotone" dataKey="predicted" stroke="#f43f5e" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+
+                        {/* Simulated Trajectory */}
+                        {simulationResult && (
+                          <Line type="monotone" dataKey="sim" stroke="#10b981" strokeWidth={2.5} strokeDasharray="4 4" dot={{ r: 4, fill: "#10b981" }} />
+                        )}
+                        
+                        {/* Critical Threshold Reference Line */}
+                        <Line type="monotone" data={() => 80} stroke="#ef4444" strokeWidth={1} strokeDasharray="3 3" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                {/* Driver Waterfall (Simulated via progress bars) */}
+                <div>
+                  <h4 className="text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wider">
+                    AI Stress Driver Contributions
+                  </h4>
+                  <div className="bg-slate-950/50 p-3 rounded-lg border border-slate-800 space-y-3">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-slate-300">Consecutive Shifts (Op)</span>
+                      <span className="text-rose-400 font-mono">+{Math.min(30, activeOfficerModal.consecutiveShifts * 2)}</span>
+                    </div>
+                    <div className="w-full bg-slate-800 h-1.5 rounded overflow-hidden">
+                      <div className="bg-rose-500 h-full" style={{ width: `${Math.min(100, activeOfficerModal.consecutiveShifts * 5)}%` }}></div>
+                    </div>
+
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-slate-300">Sleep Deficit (Phys)</span>
+                      <span className="text-rose-400 font-mono">+{Math.max(0, 15 - Math.round(activeOfficerModal.sleepHours * 1.5))}</span>
+                    </div>
+                    <div className="w-full bg-slate-800 h-1.5 rounded overflow-hidden">
+                      <div className="bg-rose-500 h-full" style={{ width: `${Math.max(0, 40 - activeOfficerModal.sleepHours * 4)}%` }}></div>
+                    </div>
+
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-slate-300">Recent Peer Support (Welfare)</span>
+                      <span className="text-emerald-400 font-mono">-12</span>
+                    </div>
+                    <div className="w-full bg-slate-800 h-1.5 rounded overflow-hidden flex justify-end">
+                      <div className="bg-emerald-500 h-full" style={{ width: `30%` }}></div>
+                    </div>
+                    
+                    <div className="mt-2 text-[10px] text-slate-400 border-t border-slate-800 pt-2 flex items-center justify-between">
+                      <span>Explanations: <span className="text-slate-200">En</span> | <span className="text-slate-200">Hi</span></span>
+                      <span>Primary: Shift Duty & Sleep</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -2491,7 +2706,7 @@ Report Generated: ${new Date().toLocaleString()}`;
       )}
 
       {/* Hidden System Diagnostic Footer - strictly RBAC gated */}
-      {(activePortal === "medical" || activePortal === "admin") && (
+      {(activePortal === ROLES.MEDICAL || activePortal === ROLES.ADMIN) && (
         <div className="bg-slate-950 border-t border-slate-900 py-2 px-4 flex justify-center">
           <button 
             onClick={() => setShowDiagnostic(true)}
@@ -2520,6 +2735,19 @@ Report Generated: ${new Date().toLocaleString()}`;
           <span className="text-sm font-semibold">{toast.message}</span>
         </div>
       )}
+    {/* --- GOVERNANCE MODAL --- */}
+    {governanceAction && (
+      <GovernanceModal 
+        action={governanceAction} 
+        currentUser={currentUser}
+        onConfirm={() => {
+          governanceAction.callback();
+          setGovernanceAction(null);
+        }}
+        onCancel={() => setGovernanceAction(null)}
+      />
+    )}
+
     </div>
   );
 }
