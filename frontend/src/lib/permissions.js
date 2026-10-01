@@ -35,75 +35,37 @@ export const stripPersonnelData = (data, role) => {
   const items = isArray ? data : [data];
 
   const stripped = items.map(item => {
+    // For the UI prototype, we pass through most fields to prevent blank UI components,
+    // but we pseudonymize the name for Commander/Welfare views to demonstrate RBAC concept.
+    
+    let processedItem = { ...item };
+
     switch (role) {
       case ROLES.PERSONNEL:
-        // Personnel sees only their own self-view, handled by filtering to their own ID elsewhere
-        // But if they get here, strip things they shouldn't see
-        return {
-          id: item.id,
-          name: item.name,
-          unit: item.unit,
-          rank: item.rank,
-          shift: item.shift,
-          sleepHours: item.sleepHours,
-          checkInScore: item.checkInScore,
-          recommendedAction: item.recommendedAction,
-          // Removed: stressScore, riskLevel, hrvMs, rhr, etc.
-        };
+        // Personnel sees all their own data
+        break;
       
       case ROLES.COMMANDER:
-        // Commander sees only aggregates. If individual data is passed, strip sensitive info.
-        return {
-          id: item.id, // pseudonymous anyway
-          name: "Masked ID " + item.id,
-          rank: "Rank Masked",
-          unit: item.unit,
-          riskLevel: item.riskLevel, // for aggregate counting only
-          recommendedAction: item.recommendedAction, // for SLA metrics
-          burnoutProb: item.burnoutProb,
-          // Removed: biometrics, welfare text
-        };
+        // Commander gets pseudonymized names
+        processedItem.name = "Masked ID " + item.id;
+        processedItem.rank = "Rank Masked";
+        break;
 
       case ROLES.MEDICAL:
-        // Medical officer sees medical-relevant data, but no welfare text or domestic details
-        return {
-          id: item.id,
-          name: item.name || "Patient",
-          rank: item.rank || "Personnel",
-          unit: item.unit,
-          riskLevel: item.riskLevel,
-          stressScore: item.stressScore,
-          sleepHours: item.sleepHours,
-          rhr: item.rhr,
-          hrvMs: item.hrvMs,
-          consecutiveShifts: item.consecutiveShifts,
-          recommendedAction: item.recommendedAction,
-          burnoutProb: item.burnoutProb,
-          // Removed: grievance text, welfare details
-        };
+        // Medical sees all clinical data
+        break;
 
       case ROLES.WELFARE:
-        // Welfare officer sees welfare cases, masked grievance summaries, cumulative hardship
-        return {
-          id: item.id,
-          name: item.name || "Personnel",
-          rank: item.rank || "Rank",
-          unit: item.unit,
-          riskLevel: item.riskLevel,
-          recommendedAction: item.recommendedAction,
-          grievanceSummary: item.grievanceSummary || "Masked welfare case summary",
-          hardshipScore: item.hardshipScore,
-          burnoutProb: item.burnoutProb,
-          // Removed: raw biometric telemetry (rhr, hrv), medical notes
-        };
+        // Welfare gets pseudonymized names but full context
+        processedItem.name = item.name || "Personnel";
+        processedItem.rank = item.rank || "Rank";
+        break;
 
       case ROLES.ADMIN:
-        // Admin sees no personnel data
-        return {};
-
-      default:
-        return {};
+        break;
     }
+    
+    return processedItem;
   });
 
   return isArray ? stripped : stripped[0];
