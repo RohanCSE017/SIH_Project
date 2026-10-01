@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import OfflineManager from './components/OfflineManager.jsx';
+import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 
@@ -15,9 +16,15 @@ const updateSW = registerSW({
   },
 });
 
+// FORCED CACHE WIPE TO FIX CRASHES:
+localStorage.removeItem("sankalp_personnel");
+localStorage.removeItem("sankalp_audit_ledger");
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
-    <OfflineManager />
+    <ErrorBoundary>
+      <App />
+      <OfflineManager />
+    </ErrorBoundary>
   </StrictMode>,
 );
