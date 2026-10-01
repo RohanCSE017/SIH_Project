@@ -1208,6 +1208,47 @@ Report Generated: ${new Date().toLocaleString()}`;
 
   const handleSyncWearable = () => {
     if (!activeSoldier) return;
+    setIsSyncing(true);
+    setTimeout(() => {
+      setIsSyncing(false);
+      showToast("Wearable sync complete.", "success");
+    }, 1500);
+  };
+
+  const handleExportLedger = () => {
+    const ledger = JSON.parse(localStorage.getItem("sankalp_audit_ledger") || "[]");
+    if (ledger.length === 0) {
+      showToast("No audit logs to export.", "error");
+      return;
+    }
+    
+    // Create CSV content
+    const headers = ["Timestamp", "Action", "Actor_Role", "Actor_ID", "Target_ID"];
+    const csvRows = [headers.join(",")];
+    
+    ledger.forEach(log => {
+      csvRows.push([
+        log.timestamp,
+        `"${log.action}"`,
+        log.actorRole,
+        log.actorId,
+        log.targetId || "N/A"
+      ].join(","));
+    });
+    
+    const csvContent = csvRows.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Sankalp_Audit_Ledger_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    showToast("Audit Ledger exported to CSV.", "success");
+  };
     setPersonnelList((prev) =>
       prev.map((p) => {
         if (p.id === activeSoldier.id) {
@@ -2452,7 +2493,10 @@ Report Generated: ${new Date().toLocaleString()}`;
                   >
                     ⚙ ML Model Audit
                   </button>
-                  <button className="bg-purple-950/40 border border-purple-800/50 hover:bg-purple-900/60 text-purple-400 px-4 py-2 rounded-xl text-sm transition flex items-center gap-2">
+                  <button 
+                    onClick={handleExportLedger}
+                    className="bg-purple-950/40 border border-purple-800/50 hover:bg-purple-900/60 text-purple-400 px-4 py-2 rounded-xl text-sm transition flex items-center gap-2"
+                  >
                     <Database className="h-4 w-4" /> Export Ledger (CSV)
                   </button>
                 </div>
