@@ -1206,15 +1206,6 @@ Report Generated: ${new Date().toLocaleString()}`;
     showToast("Health Report generated and downloaded.", "success");
   };
 
-  const handleSyncWearable = () => {
-    if (!activeSoldier) return;
-    setIsSyncing(true);
-    setTimeout(() => {
-      setIsSyncing(false);
-      showToast("Wearable sync complete.", "success");
-    }, 1500);
-  };
-
   const handleExportLedger = () => {
     const ledger = JSON.parse(localStorage.getItem("sankalp_audit_ledger") || "[]");
     if (ledger.length === 0) {
@@ -1249,20 +1240,26 @@ Report Generated: ${new Date().toLocaleString()}`;
     
     showToast("Audit Ledger exported to CSV.", "success");
   };
-    setPersonnelList((prev) =>
-      prev.map((p) => {
-        if (p.id === activeSoldier.id) {
-          return {
-            ...p,
-            rhr: Math.max(40, p.rhr + (Math.floor(Math.random() * 5) - 2)),
-            hrvMs: Math.max(10, p.hrvMs + (Math.floor(Math.random() * 5) - 2)),
-          };
-        }
-        return p;
-      }),
-    );
 
-    showToast("Wearable device synced successfully.", "success");
+  const handleSyncWearable = () => {
+    if (!activeSoldier) return;
+    setIsSyncing(true);
+    setTimeout(() => {
+      setIsSyncing(false);
+      showToast("Wearable sync complete.", "success");
+      setPersonnelList((prev) =>
+        prev.map((p) => {
+          if (p.id === activeSoldier.id) {
+            return {
+              ...p,
+              rhr: Math.max(40, p.rhr + (Math.floor(Math.random() * 5) - 2)),
+              hrvMs: Math.max(10, p.hrvMs + (Math.floor(Math.random() * 5) - 2)),
+            };
+          }
+          return p;
+        }),
+      );
+    }, 1500);
   };
 
   return (
