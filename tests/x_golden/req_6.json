@@ -1,0 +1,14 @@
+{
+  "available": true,
+  "id": "P002",
+  "name": "Officer B",
+  "risk_level": "Low",
+  "risk_score": 3.2,
+  "skills": [
+    "Recon",
+    "Medical",
+    "Communication"
+  ],
+  "status": "Deployable",
+  "unit": "Unit Alpha"
+}

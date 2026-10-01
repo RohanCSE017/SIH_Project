@@ -1,0 +1,14 @@
+{
+  "confidence_score": 90.0,
+  "main_factors": {
+    "fatigue": 0.2,
+    "night_shifts": 0.15,
+    "sleep": 0.25,
+    "stress": 0.1,
+    "workload": 0.3
+  },
+  "personnel_id": "P003",
+  "risk_level": "Moderate",
+  "risk_score": 5.8,
+  "trend": "Increasing"
+}

@@ -1,0 +1,29 @@
+{
+  "count": 2,
+  "missions": [
+    {
+      "id": "M001",
+      "intensity": "High",
+      "name": "Operation Alpha",
+      "objective": "Reconnaissance",
+      "personnel_required": 3,
+      "required_skills": [
+        "Recon",
+        "Communication"
+      ],
+      "status": "Active"
+    },
+    {
+      "id": "M002",
+      "intensity": "Moderate",
+      "name": "Operation Beta",
+      "objective": "Area Monitoring",
+      "personnel_required": 2,
+      "required_skills": [
+        "Drone",
+        "Communication"
+      ],
+      "status": "Planning"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "available": true,
+  "id": "P003",
+  "name": "Officer C",
+  "risk_level": "Moderate",
+  "risk_score": 5.8,
+  "skills": [
+    "Communication",
+    "Drone"
+  ],
+  "status": "Standby",
+  "unit": "Unit Beta"
+}

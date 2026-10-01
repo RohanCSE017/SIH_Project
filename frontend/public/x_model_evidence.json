@@ -1,0 +1,30 @@
+[
+    {
+        "model": "Duty Only",
+        "sensitivity": 0.0,
+        "specificity": 100.0,
+        "pr_auc": 0.284,
+        "auroc": 0.71
+    },
+    {
+        "model": "Self Report Only",
+        "sensitivity": 0.0,
+        "specificity": 100.0,
+        "pr_auc": 0.325,
+        "auroc": 0.727
+    },
+    {
+        "model": "Physiology Only",
+        "sensitivity": 8.7,
+        "specificity": 98.9,
+        "pr_auc": 0.466,
+        "auroc": 0.84
+    },
+    {
+        "model": "Fused Model",
+        "sensitivity": 62.0,
+        "specificity": 97.1,
+        "pr_auc": 0.806,
+        "auroc": 0.956
+    }
+]

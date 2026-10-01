@@ -1,0 +1,13 @@
+{
+  "available": false,
+  "id": "P001",
+  "name": "Officer A",
+  "risk_level": "High",
+  "risk_score": 7.4,
+  "skills": [
+    "Recon",
+    "Leadership"
+  ],
+  "status": "Restricted",
+  "unit": "Unit Alpha"
+}

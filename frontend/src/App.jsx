@@ -2,6 +2,14 @@ import React, { useState, useMemo, useEffect } from "react";
 import { getOfflineQueueCount, syncOfflineQueue } from "./lib/OfflineEngine.js";
 import { ROLES, canAccessPortal, stripPersonnelData, logAuditEvent } from "./lib/permissions.js";
 import DiagnosticModal from "./components/DiagnosticModal.jsx";
+import { DataAccessMirror, recordAccessEvent } from "./x_features/DataAccessMirror/index.jsx";
+import { MicroCheckBanner, OfficerMicroCheckNotice } from "./x_features/MicroCheck/index.jsx";
+import { TieredAlertsInbox, CommanderAlertAggregate } from "./x_features/TieredAlerts/index.jsx";
+import { ModelEvidencePanel } from "./x_features/ModelEvidence/index.jsx";
+import { ModelCardButton } from "./x_features/ModelCard/index.jsx";
+import { OfficerRiskDimensions, CommanderRiskAggregate } from "./x_features/FourRiskDimensions/index.jsx";
+import { RosterTags, PersonnelExtras, ReferralDesk, UnitReadinessHeatmap, DecisionTreeToggle, CommandTrendPredictor, PreDeploymentChecklist } from "./x_features/Phase2And3/index.jsx";
+import { JudgeModeOverlay } from "./x_features/JudgeMode/index.jsx";
 import {
   Shield,
   AlertTriangle,
@@ -260,6 +268,17 @@ export default function App() {
   const [selectedUnit, setSelectedUnit] = useState("All");
   const [selectedRisk, setSelectedRisk] = useState("All");
   const [activeOfficerModal, setActiveOfficerModal] = useState(null);
+
+  // --- F1: Data Access Mirror Middleware ---
+  useEffect(() => {
+    if (activeOfficerModal && currentUser && currentUser.role !== ROLES.PERSONNEL) {
+      recordAccessEvent(activeOfficerModal.id, currentUser.role, 'VIEW_SUMMARY');
+      // Dispatch custom event so the mirror updates in real-time
+      window.dispatchEvent(new Event('sankalp.x.access_update'));
+    }
+  }, [activeOfficerModal, currentUser]);
+  // -----------------------------------------
+
   const [chatMessages, setChatMessages] = useState([
     { sender: "ai", text: 'Jai Hind. Please type "Hi" to start.' },
   ]);
@@ -1287,6 +1306,8 @@ Report Generated: ${new Date().toLocaleString()}`;
         {activePortal === ROLES.COMMANDER &&
           currentUser.role === ROLES.COMMANDER && (
             <div className="space-y-6">
+              <CommanderAlertAggregate currentUser={currentUser} />
+              <CommanderRiskAggregate personnelList={personnelList} currentUser={currentUser} />
               {/* Top Stat Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between hover:scale-[1.02] hover:shadow-[0_0_15px_rgba(249,115,22,0.15)] transition-all duration-300">
@@ -1700,6 +1721,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                               <div className="text-[10px] text-slate-500">
                                 {person.rank} | ID: {activePortal === ROLES.COMMANDER ? person.id.split('-').pop() : person.id}
                               </div>
+                              <RosterTags person={person} />
                             </td>
                             <td className="p-3">
                               <div>{person.unit}</div>
@@ -1813,6 +1835,8 @@ Report Generated: ${new Date().toLocaleString()}`;
                   )}
                 </div>
               )}
+              <UnitReadinessHeatmap />
+              <CommandTrendPredictor />
             </div>
           )}
 
@@ -1822,6 +1846,7 @@ Report Generated: ${new Date().toLocaleString()}`;
         {activePortal === ROLES.MEDICAL &&
           currentUser.role === ROLES.MEDICAL && (
             <div className="animate-fade-in space-y-6">
+              <TieredAlertsInbox currentUser={currentUser} />
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
                 <div>
                   <h2 className="text-2xl font-bold text-white flex items-center gap-3">
@@ -2002,6 +2027,8 @@ Report Generated: ${new Date().toLocaleString()}`;
                   </div>
                 )}
               </div>
+              <ReferralDesk personnelList={personnelList} />
+              <PreDeploymentChecklist />
             </div>
           )}
 
@@ -2128,6 +2155,10 @@ Report Generated: ${new Date().toLocaleString()}`;
                     </button>
                   </div>
                 </div>
+
+                <DataAccessMirror activeSoldier={activeSoldier} />
+                <MicroCheckBanner activeSoldier={activeSoldier} />
+                <PersonnelExtras activeSoldier={activeSoldier} />
 
                 {/* 3-Question Daily Pulse Check */}
                 <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
@@ -2381,6 +2412,8 @@ Report Generated: ${new Date().toLocaleString()}`;
         {activePortal === ROLES.ADMIN &&
           currentUser.role === ROLES.ADMIN && (
             <div className="animate-fade-in space-y-6">
+              <TieredAlertsInbox currentUser={currentUser} />
+              <ModelEvidencePanel />
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
                 <div>
                   <h2 className="text-2xl font-bold text-white flex items-center gap-3">
@@ -2398,6 +2431,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                   >
                     ⚙ ML Model Audit
                   </button>
+                  <ModelCardButton />
                   <button className="bg-purple-950/40 border border-purple-800/50 hover:bg-purple-900/60 text-purple-400 px-4 py-2 rounded-xl text-sm transition flex items-center gap-2">
                     <Database className="h-4 w-4" /> Export Ledger (CSV)
                   </button>
@@ -2449,6 +2483,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                   </table>
                 </div>
               </div>
+              <DecisionTreeToggle personnelList={personnelList} />
             </div>
         )}
       </main>
@@ -2503,7 +2538,10 @@ Report Generated: ${new Date().toLocaleString()}`;
                   {activeOfficerModal.sleepHours}h over{" "}
                   {activeOfficerModal.consecutiveShifts} consecutive shifts.
                 </p>
+                <OfficerMicroCheckNotice officer={activeOfficerModal} />
               </div>
+              
+              <OfficerRiskDimensions officer={activeOfficerModal} currentUser={currentUser} />
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-950/50 p-3 rounded-lg border border-slate-800">
@@ -2735,6 +2773,10 @@ Report Generated: ${new Date().toLocaleString()}`;
           <span className="text-sm font-semibold">{toast.message}</span>
         </div>
       )}
+
+      {/* --- F6: JUDGE MODE OVERLAY --- */}
+      <JudgeModeOverlay />
+
     {/* --- GOVERNANCE MODAL --- */}
     {governanceAction && (
       <GovernanceModal 

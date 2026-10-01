@@ -1,0 +1,59 @@
+{
+  "count": 4,
+  "personnel": [
+    {
+      "available": false,
+      "id": "P001",
+      "name": "Officer A",
+      "risk_level": "High",
+      "risk_score": 7.4,
+      "skills": [
+        "Recon",
+        "Leadership"
+      ],
+      "status": "Restricted",
+      "unit": "Unit Alpha"
+    },
+    {
+      "available": true,
+      "id": "P002",
+      "name": "Officer B",
+      "risk_level": "Low",
+      "risk_score": 3.2,
+      "skills": [
+        "Recon",
+        "Medical",
+        "Communication"
+      ],
+      "status": "Deployable",
+      "unit": "Unit Alpha"
+    },
+    {
+      "available": true,
+      "id": "P003",
+      "name": "Officer C",
+      "risk_level": "Moderate",
+      "risk_score": 5.8,
+      "skills": [
+        "Communication",
+        "Drone"
+      ],
+      "status": "Standby",
+      "unit": "Unit Beta"
+    },
+    {
+      "available": true,
+      "id": "P004",
+      "name": "Officer D",
+      "risk_level": "Low",
+      "risk_score": 3.8,
+      "skills": [
+        "Recon",
+        "Medical",
+        "Leadership"
+      ],
+      "status": "Deployable",
+      "unit": "Unit Beta"
+    }
+  ]
+}
