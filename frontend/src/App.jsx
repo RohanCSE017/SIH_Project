@@ -2052,7 +2052,7 @@ Report Generated: ${new Date().toLocaleString()}`;
               <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="h-8 w-8 rounded-full bg-orange-600/20 text-orange-400 flex items-center justify-center font-bold text-xs border border-orange-500/30 uppercase">
-                    {activeSoldier.name.substring(0, 2)}
+                    {activeSoldier?.name ? activeSoldier.name.substring(0, 2) : "??"}
                   </div>
                   <div>
                     <h3 className="text-xs font-semibold text-slate-100">
@@ -2506,7 +2506,7 @@ Report Generated: ${new Date().toLocaleString()}`;
             <div className="flex justify-between items-start border-b border-slate-700/50 pb-4">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-full bg-slate-800 flex items-center justify-center text-slate-300 font-bold border border-slate-700">
-                  {activeOfficerModal.name.substring(0, 2).toUpperCase()}
+                  {activeOfficerModal?.name ? activeOfficerModal.name.substring(0, 2).toUpperCase() : "??"}
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-slate-100">
