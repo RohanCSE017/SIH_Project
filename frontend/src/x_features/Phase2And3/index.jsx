@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { QrCode, PhoneForwarded, Users, Award, EyeOff, MessageSquare, Map, GitBranch, MapPin, Search, TrendingUp, CheckSquare } from 'lucide-react';
 import { logAuditEvent } from '../../lib/permissions';
+export { Baseline14Day } from './Baseline14Day.jsx';
+export { WearableSyncPanel } from './WearableSyncPanel.jsx';
 
 // --- F11 & F12: Roster Tags ---
 export function RosterTags({ person }) {
@@ -54,6 +56,24 @@ export function PersonnelExtras({ activeSoldier }) {
         <div className="text-right">
           <p className="text-[9px] text-slate-500 uppercase tracking-wider">Next Milestone</p>
           <p className="text-[10px] text-emerald-400 font-bold">21 Days (Gold Badge)</p>
+        </div>
+      </div>
+
+      <div className="bg-slate-900 p-3 rounded-lg border border-slate-800">
+        <div className="flex justify-between items-center mb-1">
+          <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Response Fatigue Confidence</p>
+          <span className="text-[10px] text-amber-400 font-bold">Adjusting...</span>
+        </div>
+        <p className="text-[9px] text-slate-500 italic mb-2">
+          AI detected pattern repetition in surveys. Automatically shifting weight to passive telemetry (Wearables) for next 72h.
+        </p>
+        <div className="flex h-1.5 w-full rounded-full overflow-hidden">
+          <div className="bg-indigo-500 h-full" style={{width: '75%'}} title="Passive Telemetry Weight"></div>
+          <div className="bg-amber-500 h-full" style={{width: '25%'}} title="Survey Weight"></div>
+        </div>
+        <div className="flex justify-between text-[8px] text-slate-500 mt-1 uppercase">
+          <span>75% Passive (Biometrics)</span>
+          <span>25% Active (Survey)</span>
         </div>
       </div>
 

@@ -8,7 +8,8 @@ import { TieredAlertsInbox, CommanderAlertAggregate } from "./x_features/TieredA
 import { ModelEvidencePanel } from "./x_features/ModelEvidence/index.jsx";
 import { ModelCardButton } from "./x_features/ModelCard/index.jsx";
 import { OfficerRiskDimensions, CommanderRiskAggregate } from "./x_features/FourRiskDimensions/index.jsx";
-import { RosterTags, PersonnelExtras, ReferralDesk, UnitReadinessHeatmap, DecisionTreeToggle, CommandTrendPredictor, PreDeploymentChecklist } from "./x_features/Phase2And3/index.jsx";
+import { RosterTags, PersonnelExtras, ReferralDesk, UnitReadinessHeatmap, DecisionTreeToggle, CommandTrendPredictor, PreDeploymentChecklist, Baseline14Day, WearableSyncPanel } from "./x_features/Phase2And3/index.jsx";
+import { WelfareDashboard } from "./x_features/WelfarePortal/index.jsx";
 import { JudgeModeOverlay } from "./x_features/JudgeMode/index.jsx";
 import {
   Shield,
@@ -2033,6 +2034,14 @@ Report Generated: ${new Date().toLocaleString()}`;
           )}
 
         {/* ========================================================= */}
+        {/* 2.5 WELFARE OFFICER PORTAL (Grievance Dashboard)          */}
+        {/* ========================================================= */}
+        {activePortal === ROLES.WELFARE &&
+          currentUser.role === ROLES.WELFARE && (
+            <WelfareDashboard />
+        )}
+
+        {/* ========================================================= */}
         {/* 3. FIELD PERSONNEL / SOLDIER MOBILE VIEW                   */}
         {/* ========================================================= */}
         {activePortal === ROLES.PERSONNEL &&
@@ -2159,6 +2168,7 @@ Report Generated: ${new Date().toLocaleString()}`;
                 <DataAccessMirror activeSoldier={activeSoldier} />
                 <MicroCheckBanner activeSoldier={activeSoldier} />
                 <PersonnelExtras activeSoldier={activeSoldier} />
+                <WearableSyncPanel officer={activeSoldier} />
 
                 {/* 3-Question Daily Pulse Check */}
                 <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
@@ -2413,7 +2423,6 @@ Report Generated: ${new Date().toLocaleString()}`;
           currentUser.role === ROLES.ADMIN && (
             <div className="animate-fade-in space-y-6">
               <TieredAlertsInbox currentUser={currentUser} />
-              <ModelEvidencePanel />
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
                 <div>
                   <h2 className="text-2xl font-bold text-white flex items-center gap-3">
@@ -2431,7 +2440,6 @@ Report Generated: ${new Date().toLocaleString()}`;
                   >
                     ⚙ ML Model Audit
                   </button>
-                  <ModelCardButton />
                   <button className="bg-purple-950/40 border border-purple-800/50 hover:bg-purple-900/60 text-purple-400 px-4 py-2 rounded-xl text-sm transition flex items-center gap-2">
                     <Database className="h-4 w-4" /> Export Ledger (CSV)
                   </button>
@@ -2542,6 +2550,11 @@ Report Generated: ${new Date().toLocaleString()}`;
               </div>
               
               <OfficerRiskDimensions officer={activeOfficerModal} currentUser={currentUser} />
+              
+              {/* Phase 3: 14-Day Baseline Feature */}
+              {(currentUser.role === ROLES.MEDICAL || currentUser.role === ROLES.ADMIN) && (
+                <Baseline14Day officerId={activeOfficerModal.id} currentUser={currentUser} />
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-950/50 p-3 rounded-lg border border-slate-800">

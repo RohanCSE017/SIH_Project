@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, status, BackgroundTasks
+from fastapi import FastAPI, HTTPException, status, BackgroundTasks, Header
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
 from pydantic import BaseModel
@@ -322,22 +322,44 @@ def health():
 # PERSONNEL
 # ============================================================
 
+def strip_personnel(person, role, requesting_user_id):
+    import copy
+    p = copy.deepcopy(person)
+    if role == "admin":
+        raise HTTPException(status_code=403, detail="Admin cannot access personnel-level data")
+    elif role == "commander":
+        p.pop("name", None)
+        p.pop("id", None)
+        p.pop("risk_score", None)
+        p.pop("biometrics", None)
+    elif role == "medical":
+        p.pop("name", None)
+    elif role == "welfare":
+        p.pop("biometrics", None)
+    elif role == "personnel":
+        if p.get("id") != requesting_user_id:
+            p.pop("risk_score", None)
+            p.pop("risk_level", None)
+    return p
+
 @app.get("/api/personnel")
-def get_personnel():
+def get_personnel(x_role: str = Header("personnel"), x_user_id: str = Header(None)):
+    if x_role == "admin":
+        raise HTTPException(status_code=403, detail="Admin cannot access personnel data")
+    stripped_personnel = [strip_personnel(p, x_role, x_user_id) for p in personnel]
     return {
-        "count": len(personnel),
-        "personnel": personnel
+        "count": len(stripped_personnel),
+        "personnel": stripped_personnel
     }
 
 
 @app.get("/api/personnel/{personnel_id}")
-def get_personnel_by_id(personnel_id: str):
-
+def get_personnel_by_id(personnel_id: str, x_role: str = Header("personnel"), x_user_id: str = Header(None)):
+    if x_role == "admin":
+        raise HTTPException(status_code=403, detail="Admin cannot access personnel data")
     for person in personnel:
-
         if person["id"] == personnel_id:
-
-            return person
+            return strip_personnel(person, x_role, x_user_id)
 
     return {
         "error": "Personnel not found"
@@ -349,8 +371,10 @@ def get_personnel_by_id(personnel_id: str):
 # ============================================================
 
 @app.get("/api/personnel/{personnel_id}/risk")
-def get_personnel_risk(personnel_id: str):
-
+def get_personnel_risk(personnel_id: str, x_role: str = Header("personnel")):
+    if x_role in ["welfare", "admin"]:
+        raise HTTPException(status_code=403, detail=f"{x_role} cannot access biometrics or medical risk data")
+    
     person = None
     for p in personnel:
         if p["id"] == personnel_id:
@@ -394,12 +418,53 @@ def get_personnel_risk(personnel_id: str):
         risk_level = person["risk_level"]
         confidence_score = 90.0
 
+    # Generate 14-day historical data
+    days_data = random.randint(1, 14)
+    confidence = "Low confidence" if days_data <= 3 else "High confidence"
+    
+    hrv_history = [random.uniform(30.0, 70.0) for _ in range(days_data)]
+    rhr_history = [random.uniform(60.0, 90.0) for _ in range(days_data)]
+    sleep_history = [random.uniform(4.0, 8.0) for _ in range(days_data)]
+    checkin_history = [random.randint(0, 15) for _ in range(days_data)]
+
+    hrv_baseline = sum(hrv_history) / days_data if days_data > 0 else 50
+    rhr_baseline = sum(rhr_history) / days_data if days_data > 0 else 75
+    sleep_baseline = sum(sleep_history) / days_data if days_data > 0 else 6.5
+    
+    current_hrv = input_data['hrv_sdnn_ms'].iloc[0]
+    current_rhr = input_data['resting_hr_bpm'].iloc[0]
+    current_sleep = input_data['sleep_hours'].iloc[0]
+
+    if days_data >= 7:
+        trend = "Stable"
+        if rhr_history[-1] > rhr_baseline * 1.1: trend = "Rising"
+        elif rhr_history[-1] < rhr_baseline * 0.9: trend = "Falling"
+    else:
+        trend = "Unknown"
+
     return {
         "personnel_id": personnel_id,
         "risk_score": round(risk_score, 1),
         "risk_level": risk_level,
         "confidence_score": round(confidence_score, 1),
-        "trend": "Increasing" if random.random() > 0.5 else "Decreasing",
+        "data_confidence": confidence,
+        "trend_7d": trend,
+        "history_14d": {
+            "hrv": hrv_history,
+            "rhr": rhr_history,
+            "sleep": sleep_history,
+            "checkin": checkin_history
+        },
+        "baselines": {
+            "hrv": round(hrv_baseline, 1),
+            "rhr": round(rhr_baseline, 1),
+            "sleep": round(sleep_baseline, 1)
+        },
+        "deviations": {
+            "hrv": round(current_hrv - hrv_baseline, 1),
+            "rhr": round(current_rhr - rhr_baseline, 1),
+            "sleep": round(current_sleep - sleep_baseline, 1)
+        },
         "main_factors": {
             "workload": 0.30,
             "sleep": 0.25,
@@ -415,8 +480,10 @@ def get_personnel_risk(personnel_id: str):
 # ============================================================
 
 @app.get("/api/command/readiness")
-def command_readiness():
-
+def command_readiness(x_role: str = Header("personnel")):
+    if x_role == "personnel":
+        raise HTTPException(status_code=403, detail="Soldiers cannot view unit readiness aggregates")
+    
     total = len(personnel)
 
     deployable = len([

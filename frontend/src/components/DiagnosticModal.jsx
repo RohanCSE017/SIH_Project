@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Database, Shield, Lock, X, AlertTriangle, Play, Brain, CheckCircle2 } from 'lucide-react';
-
+import { ModelEvidencePanel } from '../x_features/ModelEvidence/index.jsx';
+import { ModelCardButton } from '../x_features/ModelCard/index.jsx';
+import { FederatedLearningStatus } from './FederatedLearningStatus.jsx';
 
 export default function DiagnosticModal({ onClose }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -105,83 +107,12 @@ export default function DiagnosticModal({ onClose }) {
           </p>
         </div>
 
-        {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          
-          {/* Metadata & Key Metrics */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-[#111a2e] border border-slate-800 p-4 rounded-xl">
-              <div className="flex items-center gap-2 mb-2">
-                <Brain className="h-4 w-4 text-emerald-400" />
-                <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Model Architecture</span>
-              </div>
-              <p className="text-sm font-semibold text-white">LightGBM / Scikit-Learn Ensemble</p>
-              <p className="text-[10px] text-slate-500 mt-1">Stratified Train/Test Split (80/20) • Random Seed: 42</p>
-            </div>
-            
-            <div className="bg-[#111a2e] border border-slate-800 p-4 rounded-xl">
-               <div className="flex items-center gap-2 mb-2">
-                <Shield className="h-4 w-4 text-rose-400" />
-                <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">Clinical Safety Targets</span>
-              </div>
-              <div className="flex justify-between items-end">
-                <div>
-                  <p className="text-2xl font-bold font-mono text-white">{highCriticalRecall}%</p>
-                  <p className="text-[10px] text-slate-500">High+Critical Recall</p>
-                </div>
-                <div className="text-right">
-                  <p className={`text-lg font-bold font-mono ${fnr < 4.1 ? 'text-emerald-400' : 'text-amber-400'}`}>{fnr}%</p>
-                  <p className="text-[10px] text-slate-500">False Negative Rate</p>
-                </div>
-              </div>
-            </div>
+          <ModelEvidencePanel />
+          <div className="flex gap-4">
+            <ModelCardButton />
           </div>
-
-          {/* Confusion Matrix */}
-          <div className="bg-[#111a2e] border border-slate-800 rounded-xl p-4">
-            <h4 className="text-sm font-semibold text-white mb-4">Confusion Matrix (Test Set)</h4>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead>
-                  <tr>
-                    <th className="p-2 border-b border-slate-700 text-slate-400">Actual \ Predicted</th>
-                    {metrics.cm_labels.map(l => <th key={l} className="p-2 border-b border-slate-700 text-white">{l}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {metrics.confusion_matrix.map((row, i) => (
-                    <tr key={i}>
-                      <td className="p-2 border-b border-slate-800/50 font-medium text-slate-300">{metrics.cm_labels[i]}</td>
-                      {row.map((val, j) => (
-                        <td key={j} className={`p-2 border-b border-slate-800/50 font-mono ${i === j ? 'text-emerald-400 font-bold' : 'text-slate-500'}`}>
-                          {val}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Feature Importance */}
-          <div className="bg-[#111a2e] border border-slate-800 rounded-xl p-4">
-             <h4 className="text-sm font-semibold text-white mb-4">Feature Importance Ranking</h4>
-             <div className="space-y-3">
-               {metrics.feature_importances.slice(0, 5).map((feat, idx) => (
-                 <div key={idx}>
-                   <div className="flex justify-between text-xs mb-1">
-                     <span className="text-slate-300">{feat.feature.replace(/_/g, ' ').toUpperCase()}</span>
-                     <span className="text-cyan-400 font-mono">{(feat.importance * 100).toFixed(1)}%</span>
-                   </div>
-                   <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                     <div className="h-full bg-cyan-500 rounded-full" style={{ width: `${feat.importance * 100}%` }}></div>
-                   </div>
-                 </div>
-               ))}
-             </div>
-          </div>
-          
+          <FederatedLearningStatus />
         </div>
       </div>
     </div>

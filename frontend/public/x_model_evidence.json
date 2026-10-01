@@ -1,30 +1,173 @@
-[
-    {
-        "model": "Duty Only",
-        "sensitivity": 0.0,
-        "specificity": 100.0,
-        "pr_auc": 0.284,
-        "auroc": 0.71
+{
+    "metadata": {
+        "model_type": "GradientBoosting",
+        "timestamp": "2026-10-01T14:21:58.380344",
+        "train_records": 4000,
+        "test_records": 1000,
+        "seed": 42,
+        "personnel_disjoint": true
     },
-    {
-        "model": "Self Report Only",
-        "sensitivity": 0.0,
-        "specificity": 100.0,
-        "pr_auc": 0.325,
-        "auroc": 0.727
+    "performance": {
+        "high_critical_recall": 0.27564102564102566,
+        "fnr": 0.7243589743589743,
+        "target_met": false,
+        "note": "Below target"
     },
-    {
-        "model": "Physiology Only",
-        "sensitivity": 8.7,
-        "specificity": 98.9,
-        "pr_auc": 0.466,
-        "auroc": 0.84
+    "classification_report": {
+        "Critical": {
+            "precision": 0.6428571428571429,
+            "recall": 0.32142857142857145,
+            "f1-score": 0.42857142857142855,
+            "support": 56.0
+        },
+        "High": {
+            "precision": 0.2857142857142857,
+            "recall": 0.06,
+            "f1-score": 0.09917355371900827,
+            "support": 100.0
+        },
+        "Low": {
+            "precision": 0.8,
+            "recall": 0.8808080808080808,
+            "f1-score": 0.8384615384615385,
+            "support": 495.0
+        },
+        "Moderate": {
+            "precision": 0.5788177339901478,
+            "recall": 0.673352435530086,
+            "f1-score": 0.6225165562913907,
+            "support": 349.0
+        },
+        "accuracy": 0.695,
+        "macro avg": {
+            "precision": 0.5768472906403941,
+            "recall": 0.4838972719416846,
+            "f1-score": 0.49718076926084154,
+            "support": 1000.0
+        },
+        "weighted avg": {
+            "precision": 0.6625788177339902,
+            "recall": 0.695,
+            "f1-score": 0.6662140950560578,
+            "support": 1000.0
+        }
     },
-    {
-        "model": "Fused Model",
-        "sensitivity": 62.0,
-        "specificity": 97.1,
-        "pr_auc": 0.806,
-        "auroc": 0.956
+    "confusion_matrix": [
+        [
+            18,
+            13,
+            0,
+            25
+        ],
+        [
+            6,
+            6,
+            1,
+            87
+        ],
+        [
+            0,
+            0,
+            436,
+            59
+        ],
+        [
+            4,
+            2,
+            108,
+            235
+        ]
+    ],
+    "cm_labels": [
+        "Critical",
+        "High",
+        "Low",
+        "Moderate"
+    ],
+    "feature_importances": [
+        {
+            "feature": "hrv_sdnn_ms",
+            "importance": 0.15659999999999996
+        },
+        {
+            "feature": "sleep_hours",
+            "importance": 0.1516
+        },
+        {
+            "feature": "checkin_scores",
+            "importance": 0.1222
+        },
+        {
+            "feature": "days_since_leave",
+            "importance": 0.044399999999999926
+        },
+        {
+            "feature": "consecutive_shifts",
+            "importance": 0.027799999999999957
+        },
+        {
+            "feature": "workload_index",
+            "importance": 0.016200000000000013
+        },
+        {
+            "feature": "family_contact_gap_days",
+            "importance": 0.014000000000000012
+        },
+        {
+            "feature": "night_patrols",
+            "importance": 0.013000000000000012
+        },
+        {
+            "feature": "peer_support_index",
+            "importance": 0.01020000000000001
+        },
+        {
+            "feature": "resting_hr_bpm",
+            "importance": 0.0008000000000000007
+        },
+        {
+            "feature": "altitude_m",
+            "importance": 0.00020000000000000017
+        },
+        {
+            "feature": "temperature_c",
+            "importance": -0.00020000000000000017
+        },
+        {
+            "feature": "rolling_14d_sleep_dev",
+            "importance": -0.0010000000000000009
+        },
+        {
+            "feature": "rolling_14d_rhr_dev",
+            "importance": -0.0016000000000000014
+        },
+        {
+            "feature": "rolling_14d_hrv_dev",
+            "importance": -0.0030000000000000027
+        }
+    ],
+    "calibration": {
+        "prob_true": [
+            0.003289473684210526,
+            0.10569105691056911,
+            0.20253164556962025,
+            0.47619047619047616,
+            0.6274509803921569,
+            0.7777777777777778,
+            0.7857142857142857,
+            0.9473684210526315,
+            1.0
+        ],
+        "prob_pred": [
+            0.03602401432782726,
+            0.14272292538647116,
+            0.2400520531662064,
+            0.351797061612277,
+            0.44571969566294267,
+            0.5452222949153485,
+            0.6414605267454793,
+            0.7384576937995341,
+            0.8156177319906399
+        ]
     }
-]
+}
