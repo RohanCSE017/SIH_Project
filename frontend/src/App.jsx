@@ -170,7 +170,18 @@ let INITIAL_DATA = [];
 try {
   const saved = localStorage.getItem("sankalp_personnel");
   INITIAL_DATA = (() => {
-    const data = saved ? JSON.parse(saved) : generateMockPersonnel();
+    let data = saved ? JSON.parse(saved) : generateMockPersonnel();
+    // DEFENSIVE: Ensure all cached objects have the new fields (like burnoutProb)
+    // otherwise the older cached data will crash Recharts.
+    data = data.map(p => ({
+      ...p,
+      burnoutProb: p.burnoutProb ?? Math.min(99, Math.floor((p.stressScore || 50) * 1.1)),
+      consecutiveShifts: p.consecutiveShifts ?? Math.floor(Math.random() * 14) + 1,
+      sleepHours: p.sleepHours ?? 6,
+      rhr: p.rhr ?? 70,
+      confidenceScore: p.confidenceScore ?? 95.0
+    }));
+
     // Ensure the offline mock user exists so the Chatbot can update them
     if (data.length > 0 && !data.find((p) => p.id === "demo_personnel")) {
       data[0].id = "demo_personnel";
